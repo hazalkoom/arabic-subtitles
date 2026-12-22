@@ -1,0 +1,4 @@
+# Custom runner labels that actionlint should accept (the old Celeron test laptop, registered as self-hosted).
+self-hosted-runner:
+  labels:
+    - celeron

@@ -1,0 +1,45 @@
+build/
+.cache/
+.vs/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.user
+__pycache__/
+.pytest_cache/
+coverage.xml
+# models are downloaded, never committed (docs/adr/0006-models-are-downloaded.md)
+models/
+*.gguf
+*.ort
+*.bin
+# local benchmark output
+bench-result.json
+fuzz/corpus-local/
+crash-*
+
+# Local study documents and their generated PDFs are never committed.
+/study/
+
+# Developer environments and local measurements can contain absolute paths.
+.env
+.env.*
+!.env.example
+.venv/
+CMakeUserPresets.json
+calibration-*.json
+*.log
+*.key
+*.pem
+*.pfx
+*.wav
+*.mp3
+*.mp4
+*.mkv
+*.srt
+*.vtt
+*.exe
+*.dll
+*.so
+*.pdf
+dist/

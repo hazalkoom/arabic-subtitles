@@ -1,0 +1,186 @@
+name: CI
+
+# The pull-request pipeline. Every job is a branch of the tree in docs/ci-cd.md.
+# The single required status check in branch protection is `ci-gate`.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  workflow_dispatch:
+  push:
+    branches: [main]
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # ---- 1. which parts of the repo changed (decides whether the Android job runs) ----
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      android: ${{ steps.filter.outputs.android }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: filter
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          android=false
+          if [[ -d android ]]; then
+            if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
+              android=true
+            else
+              changed="$(git diff --name-only "$BASE_SHA" HEAD -- android src/core CMakeLists.txt CMakePresets.json)"
+              if [[ -n "$changed" ]]; then android=true; fi
+            fi
+          fi
+          echo "android=$android" >> "$GITHUB_OUTPUT"
+
+  # ---- 2. fast checks: format, size rules, module boundaries, commit message, workflow lint ----
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Format (clang-format)
+        run: find src tests fuzz \( -name '*.cpp' -o -name '*.hpp' -o -name '*.h' \) -print0 | xargs -0 clang-format --dry-run --Werror
+      - name: Function size and complexity (lizard)
+        run: |
+          lizard src -L 20 -C 8 -a 4 -w
+          lizard tests/unit -L 40 -C 8 -a 6 -w
+      - name: Module boundaries and tool tests
+        run: |
+          python3 tools/check_layers.py .
+          python3 tools/check_file_size.py .
+          python3 -m pytest -q tools tests/test_calibration_harness.py
+      - name: PR title follows Conventional Commits
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: python3 tools/check_commit_msg.py
+      - name: Workflow and shell lint
+        run: |
+          actionlint
+          find tools -name '*.sh' -print0 | xargs -0 shellcheck
+          yamllint .github
+
+  # ---- 3. build and unit tests: normal, optimized and sanitized ----
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [dev, release, asan]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Build and run tests
+        run: bash tools/ci_build.sh "${{ matrix.preset }}"
+
+  # ---- 4. static analysis for bugs ----
+  tidy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: cmake --preset dev
+      - run: clang-tidy -p build/dev --quiet src/core/*.cpp
+
+  # ---- 5. coverage with a floor ----
+  coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: bash tools/ci_build.sh coverage
+      - name: Coverage report (fails under 80% of core lines)
+        run: |
+          gcovr -r . --filter 'src/core/' --exclude 'src/core/isa_detect.hpp' \
+            --xml coverage.xml --print-summary --fail-under-line 80 build/coverage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-xml
+          path: coverage.xml
+          retention-days: 14
+
+  # ---- 6. the real target OS: MSVC on Windows ----
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Build and test with MSVC, including the Python ABI
+        shell: bash
+        run: bash tools/ci_build.sh windows
+      - name: Exercise the Windows diagnostic CLI
+        shell: pwsh
+        run: |
+          $probe = './build/windows/src/platform_win/Release/subs_probe.exe'
+          $report = & $probe $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0 -or !($report -match '^tier: ') -or !($report -match '^device: ')) {
+            throw 'Missing or invalid device diagnostics'
+          }
+          & $probe
+          if ($LASTEXITCODE -ne 2) { throw 'Expected usage exit code 2' }
+          exit 0
+
+  # ---- 7. Android shell (runs only when android/ or the core changed) ----
+  android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build and test Android
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+
+  fuzz-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash tools/fuzz_smoke.sh 20
+
+  ci-gate:
+    if: always()
+    needs: [changes, lint, unit, tidy, coverage, windows, fuzz-smoke, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require every applicable check
+        env:
+          CI_NEEDS: ${{ toJSON(needs) }}
+        run: python3 tools/ci_gate.py

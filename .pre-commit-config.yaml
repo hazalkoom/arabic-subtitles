@@ -1,0 +1,39 @@
+# Install once:  pip install pre-commit && pre-commit install --install-hooks && pre-commit install --hook-type commit-msg
+# The same checks run in CI (tools/check.sh); hooks just catch problems earlier.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: '\.md$'
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ["--maxkb=500"]
+  - repo: local
+    hooks:
+      - id: clang-format
+        name: clang-format
+        entry: clang-format -i
+        language: python
+        additional_dependencies: ["clang-format==23.1.5"]
+        types_or: [c++, c]
+      - id: lizard
+        name: function size and complexity (src)
+        entry: lizard src -L 20 -C 8 -a 4 -w
+        language: python
+        additional_dependencies: ["lizard==1.26.1"]
+        pass_filenames: false
+        types_or: [c++, c]
+      - id: module-boundaries
+        name: module boundaries and file size
+        entry: bash -c 'python3 tools/check_layers.py . && python3 tools/check_file_size.py .'
+        language: system
+        pass_filenames: false
+        types_or: [c++, c]
+      - id: commit-message
+        name: Conventional Commit message
+        entry: python3 tools/check_commit_msg.py
+        language: system
+        stages: [commit-msg]

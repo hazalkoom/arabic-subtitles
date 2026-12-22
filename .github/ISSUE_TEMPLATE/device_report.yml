@@ -1,0 +1,53 @@
+name: Device report
+description: Share a redacted device probe result or unexpected tier selection.
+title: "[Device] "
+labels: [device-report]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reports are public. Remove paths, names, IDs, private media, transcripts and credentials.
+        [Report security problems privately](https://github.com/hazalkoom/arabic-subtitles/security/advisories/new).
+  - type: input
+    id: version
+    attributes:
+      label: "Version or commit"
+      description: "Include the platform and build type if known."
+    validations:
+      required: true
+  - type: textarea
+    id: device
+    attributes:
+      label: "Device and operating system"
+      description: "OS build, CPU family, memory and GPU model. Omit machine names and serial numbers."
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Where did you run the probe?
+      options:
+        - Physical machine
+        - Virtual machine or hosted runner
+        - Simulated inputs
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: "Observed tier or failure"
+      description: "Include the tier and reason, or the exit code and steps to reproduce."
+    validations:
+      required: true
+  - type: textarea
+    id: expectation
+    attributes:
+      label: "What looks right or wrong?"
+      description: "Distinguish actual measurements from estimates."
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: "Redacted diagnostics"
+      description: "Include only the relevant lines from the test or subs_probe output."

@@ -1,0 +1,3 @@
+# Default reviewer for all areas. Only list accounts with accepted write access.
+# Add more specific paths below as maintainers join; the last matching rule wins.
+* @hazalkoom

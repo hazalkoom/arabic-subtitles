@@ -1,0 +1,39 @@
+name: Feature request
+description: Propose a user-visible improvement or development tool.
+title: "[Feature] "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reports are public. Remove paths, names, IDs, private media, transcripts and credentials.
+        [Report security problems privately](https://github.com/hazalkoom/arabic-subtitles/security/advisories/new).
+  - type: textarea
+    id: problem
+    attributes:
+      label: "Who needs this and what is difficult today?"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "Proposed behavior"
+      description: "Include an example and any Arabic text or offline requirements."
+    validations:
+      required: true
+  - type: textarea
+    id: success
+    attributes:
+      label: "How can we verify the improvement?"
+      description: "Describe an observable result and a failure case."
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: "Platforms and resource limits"
+      description: "What is the least powerful device that should support this?"
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: "Alternatives or workarounds"

@@ -1,0 +1,81 @@
+"""Focused tests for the dependency-free M0 calibration harness."""
+import json
+import shlex
+import subprocess
+import sys
+import wave
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "tools/calibration/run_calibration.py"
+
+
+def run_cli(*args: str) -> subprocess.CompletedProcess[str]:
+    """Run the harness as users do, preserving its real CLI boundary."""
+    return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, check=False)
+
+
+def write_clip(path: Path, seconds: int = 20) -> None:
+    """Write a silent 16 kHz mono PCM clip for command plumbing tests."""
+    frames = b"\0\0" * (16000 * seconds)
+    with wave.open(str(path), "wb") as stream:
+        stream.setnchannels(1)
+        stream.setsampwidth(2)
+        stream.setframerate(16000)
+        stream.writeframes(frames)
+
+
+def test_simulation_requires_explicit_values_and_is_labelled():
+    result = run_cli("--mode", "simulate", "--file-speed-default", "0.4", "--live-speed-moonshine", "1.2")
+    assert result.returncode == 0
+    payload = json.loads(result.stdout)
+    assert payload["measurement_status"] == "simulated_input"
+    assert payload["acceptance_evidence"] is False
+    assert payload["calibration"] == {"file_speed_default": 0.4, "live_speed_moonshine": 1.2}
+
+
+def test_simulation_without_values_fails():
+    result = run_cli("--mode", "simulate")
+    assert result.returncode == 2
+    assert "file_speed_default" in result.stderr
+
+
+def test_real_mode_requires_clip_model_and_commands():
+    result = run_cli("--mode", "real")
+    assert result.returncode == 2
+    assert "--clip" in result.stderr
+
+
+def test_real_mode_times_external_commands(tmp_path: Path) -> None:
+    clip = tmp_path / "clip.wav"
+    file_model = tmp_path / "file model.bin"
+    live_model = tmp_path / "live model.bin"
+    engine = tmp_path / "test engine.py"
+    write_clip(clip)
+    file_model.write_bytes(b"file")
+    live_model.write_bytes(b"live")
+    engine.write_text(
+        "import sys, wave\n"
+        "from pathlib import Path\n"
+        "mode, clip, model, output = sys.argv[1:]\n"
+        "with wave.open(clip) as audio:\n"
+        "    assert audio.getnframes() == 320000\n"
+        "if Path(model).read_text() != mode: sys.exit(1)\n"
+        "Path(output).write_text('ok')\n",
+        encoding="utf-8",
+    )
+    command = shlex.join([sys.executable, str(engine)])
+    args = "{clip} {model} {output}"
+    result = run_cli(
+        "--mode", "real", "--clip", str(clip),
+        "--file-model", str(file_model), "--live-model", str(live_model),
+        "--file-command", f"{command} file {args}", "--live-command", f"{command} live {args}", "--runs", "1",
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["measurement_status"] == "external_engine_command"
+    assert payload["engine_identity_verified"] is False
+    assert payload["measurements"]["file"]["speed_x"] > 0
+    assert payload["measurements"]["live"]["speed_x"] > 0
+    assert payload["acceptance_evidence"] is False
+    assert payload["models"]["file"]["sha256"] != payload["models"]["live"]["sha256"]

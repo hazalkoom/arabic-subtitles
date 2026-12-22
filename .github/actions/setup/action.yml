@@ -1,0 +1,19 @@
+name: Set up build tools
+description: Select Python and install the pinned tools required by this job.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
+      with:
+        python-version: "3.12"
+        cache: pip
+        cache-dependency-path: tools/requirements.txt
+    - name: Install tools
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          python -m pip install "$(grep '^pytest==' tools/requirements.txt)" "$(grep '^cmake==' tools/requirements.txt)"
+        else
+          python -m pip install -r tools/requirements.txt
+        fi

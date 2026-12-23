@@ -34,7 +34,8 @@ The default duration check accepts 20.0 ± 0.5 seconds. Use `--expected-seconds`
 different clip. The command templates must contain `{clip}` and `{model}`. They may also use
 `{output}` for a temporary output path and `{run}` for the one-based repetition number.
 Commands are parsed with `shlex` and launched without a shell. A non-zero exit or timeout
-fails the run; the harness does not turn a failed command into a speed.
+fails the run; the harness does not turn a failed command into a speed. `--runs` defaults to 3
+and accepts 1–10. `--timeout` defaults to 120 seconds per invocation. Allow more time on slow machines.
 
 Illustrative example. Replace `my-asr` with your external executable and adapt its flags.
 Keep the result private. It contains local paths and command arguments.
@@ -52,7 +53,8 @@ python3 tools/calibration/run_calibration.py \
 ```
 
 For each command, the harness records wall-clock seconds for every completed process and
-uses the median. Speed is `clip_duration_seconds / median_wall_seconds`, expressed as
+uses the median. Timing includes process startup, model loading and output. Run the live command
+without real-time pacing to measure maximum throughput. Speed is `clip_duration_seconds / median_wall_seconds`, expressed as
 audio-seconds per wall-clock-second (`x real time`). The JSON also records SHA-256 digests
 for the clip and both models, command templates, run count, and timeout so a result can be
 reproduced or rejected when inputs differ.
@@ -67,5 +69,9 @@ repository.
 ## Planner hand-off
 
 Copy only the two values under `calibration` into the existing C++ `subs::Calibration`
-structure. This harness does not change the C interface, worker protocol, planner thresholds,
+structure. Use the same device, default file engine and settings you timed. Apply the record
+once to a fresh plan: `apply_calibration(choose_plan(device), device, calibration)`. Reusing the
+same slow result on an already adjusted plan could downgrade it again. See the
+[acceptance checks](m0-acceptance.md) for thresholds and remeasurement. The diagnostic does not
+consume the record automatically. This harness does not change the C interface, worker protocol, planner thresholds,
 or engine implementations.

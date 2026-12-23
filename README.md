@@ -5,13 +5,17 @@
 The goal is to turn Arabic speech into editable subtitles offline, including on older PCs.
 
 **Current stage — M0, device selection and verification.** You can build the C++ library, run its tests,
-and use the Windows diagnostic tool to see which settings the planner recommends.
+and use the Windows diagnostic tool to inspect device details, the initial tier and file engine.
+The [calibration harness](docs/calibration.md) times separate file and live commands when you supply the engines, models and audio.
 Speech recognition, SRT/VTT export, live captions and the desktop installer are still planned.
-There are no measured transcription accuracy or device speed results for this build.
+[M0 is not accepted](docs/m0-acceptance.md). Hosted Windows and Linux tests have run, but
+physical device checks and measured speech calibration are pending. There is no installable app yet.
 
 ## Build and test
 
-Use a C++17 compiler, Git, Python 3.12 and a virtual environment on Linux.
+Use a writable Linux checkout, Bash, Git, GCC with C++17 and sanitizer support, and Python 3.12
+with pip and venv. Activate the environment in each new shell so both Python commands and Ninja
+resolve there. Start a new build tree after moving a checkout or changing compilers.
 The first build needs network access for the pinned packages, JSON library and GoogleTest.
 
 ```bash
@@ -24,6 +28,7 @@ bash tools/check.sh
 ```
 
 For a shorter development loop, use `bash tools/check.sh --fast`.
+See the [CI guide](docs/ci-cd.md) for coverage, fuzzing and package checks.
 For Windows, follow the [Visual Studio instructions](src/platform_win/README.md).
 
 ## Contribute
@@ -36,8 +41,10 @@ Use [private reporting](SECURITY.md) for security problems.
 ## Documentation map
 
 | Read this | When |
-|---|---|
-| `docs/index.md` | Start here |
+| --- | --- |
+| [Roadmap](docs/index.md) | Start here |
+| [Technical plan](Technical-Plan.md) | Design, trade-offs and implementation status |
+| [Calibration](docs/calibration.md) | Timing protocol and simulation limits |
 | `docs/architecture.md` | How the modules fit and why |
 | `docs/how-the-code-works.md` | A guided tour of the code, with examples |
 | `docs/contributing.md` | Branches, commits, pull requests, reviews |

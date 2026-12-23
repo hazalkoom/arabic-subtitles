@@ -1,0 +1,54 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+
+jobs:
+  stress:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [tsan, asan, fuzz]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Run extended checks
+        shell: bash
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          set -euo pipefail
+          exec > >(tee nightly.log) 2>&1
+          case "$SUITE" in
+            tsan) CXX=clang++-18 bash tools/ci_build.sh tsan ;;
+            asan)
+              bash tools/ci_build.sh asan
+              ctest --preset asan --no-tests=error -E '^abi_python$' --repeat until-fail:50
+              ;;
+            fuzz) bash tools/fuzz_smoke.sh 600 ;;
+            *) exit 2 ;;
+          esac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: nightly-${{ matrix.suite }}-failure
+          retention-days: 7
+          path: |
+            nightly.log
+            build/*/Testing/Temporary/*.log
+            crash-*
+            leak-*
+            timeout-*
+            oom-*

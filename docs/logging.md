@@ -23,9 +23,17 @@ One JSON object per line (JSON Lines), UTF-8. The same field names are used by C
 2. Every error log carries `error_code` (from `ErrorCode`) and, if known, the failing `component`.
 3. Log **events and outcomes**, not narration: `window_done` with `duration_ms`, not "finished processing the window".
 4. Never log in a hot loop at `info`. Per-window records are `debug`.
-5. Logging must never throw or block for long. The sink is called under a mutex; keep sinks fast.
+5. Keep sinks fast. Delivery is serialized. A callback can replace the sink or job ID for subsequent records. Never wait for another writer inside a callback. Replacing a sink does not wait for in-flight delivery; capture owned state.
+
+## Failure behavior
+
+`write` and its severity wrappers never throw. A callback exception, formatting failure, failed stderr write or recursive emission increments `dropped_records()`. Filtered records do not count. Subsequent writes are still attempted. Constructing arguments before entry, configuring the logger and calling pure formatting helpers can still throw.
+
+Reserved metadata cannot be overridden. The first occurrence of an ordinary key wins. Null keys are skipped, null component/event names become empty strings and invalid levels format as `unknown`. Nonfinite numbers become JSON null; malformed UTF-8 is replaced with U+FFFD. Finite doubles use the JSON library's round-trip formatting.
 
 ## Where logs go
+
+The current default is stderr. Rotating files and clipboard diagnostics are planned.
 
 | Process | Sink |
 |---|---|
@@ -33,7 +41,7 @@ One JSON object per line (JSON Lines), UTF-8. The same field names are used by C
 | Tests | An in-memory vector (`set_sink`) |
 | Diagnostics | The last 200 lines plus device info are copied to the clipboard by "Copy diagnostics". Nothing is sent anywhere |
 
-## Other languages
+## Other languages (planned)
 
 - **Python:** `logging` with a JSON formatter producing the same keys.
 - **Kotlin:** a Timber tree that writes the same JSON lines.

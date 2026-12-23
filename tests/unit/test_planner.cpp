@@ -1,4 +1,4 @@
-// Planner tests: the hard floor, twelve real machines, and the calibration step-down.
+// Planner tests: the hard floor, eleven device fixtures, and the calibration step-down.
 #include <gtest/gtest.h>
 
 #include <cctype>
@@ -102,6 +102,18 @@ TEST(PlannerFloor, AcceptsTheExactFloor) {
     EXPECT_NE(choose_plan(d).tier, Tier::Unsupported);
 }
 
+TEST(PlannerFloor, ChecksRamAndDiskAtOneMibResolution) {
+    DeviceInfo device = dev(Isa::Sse42, 2, 3500);
+    device.os_build = 17763;
+    device.disk_free_mb = 1500;
+    EXPECT_EQ(choose_plan(device).tier, Tier::T0_Legacy);
+    device.ram_mb = 3499;
+    EXPECT_EQ(choose_plan(device).tier, Tier::Unsupported);
+    device.ram_mb = 3500;
+    device.disk_free_mb = 1499;
+    EXPECT_EQ(choose_plan(device).tier, Tier::Unsupported);
+}
+
 TEST(PlannerPlans, LegacyGetsAnOvernightWhisperWithQ4) {
     const Plan p = choose_plan(dev(Isa::Sse42, 2, 3800));
     EXPECT_EQ(p.file.overnight_engine, Engine::WhisperSmallDialect);
@@ -135,6 +147,24 @@ TEST(Calibration, SlowDefaultStepsDownOneModelAndKeepsTheOldOneOvernight) {
     EXPECT_EQ(p.file.engine, Engine::WhisperMediumDialect);
     EXPECT_FALSE(p.file.use_gpu);
     EXPECT_EQ(p.file.overnight_engine, Engine::WhisperTurboDialect);
+}
+
+TEST(Calibration, KeepsTheDefaultAtTheFileSpeedFloor) {
+    const DeviceInfo device = dev(Isa::Avx2, 4, 7800);
+    const Plan initial = choose_plan(device);
+    EXPECT_EQ(apply_calibration(initial, device, {0.25, -1}).file.engine, Engine::WhisperMediumDialect);
+    EXPECT_EQ(apply_calibration(initial, device, {0.249, -1}).file.engine, Engine::WhisperSmallDialect);
+}
+
+TEST(Calibration, ResolvesLiveEligibilityAtExactlyDoubleSpeed) {
+    const DeviceInfo device = dev(Isa::Sse42, 2, 3800);
+    const Plan initial = choose_plan(device);
+    const Plan measured = apply_calibration(initial, device, {-1, 2.0});
+    EXPECT_TRUE(measured.live.supported);
+    EXPECT_FALSE(measured.live.needs_calibration);
+    const Plan slow = apply_calibration(initial, device, {-1, 1.999});
+    EXPECT_FALSE(slow.live.supported);
+    EXPECT_FALSE(slow.live.needs_calibration);
 }
 
 TEST(Calibration, FastEnoughChangesNothing) {

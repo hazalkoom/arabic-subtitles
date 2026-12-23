@@ -136,13 +136,14 @@ def measure_command(command: Sequence[str], clip: ClipInfo, model: Path, runs: i
     """Measure repeated engine runs and summarize speed using the median duration."""
     durations = []
     with tempfile.TemporaryDirectory(prefix="subs-calibration-") as directory:
-        output = Path(directory) / "result.out"
         for run in range(1, runs + 1):
+            output = Path(directory) / f"result-{run}.out"
             durations.append(time_command(expand_command(command, clip.path, model, output, run), timeout))
-    rounded = [round(value, 6) for value in durations]
-    median_wall = round(float(median(durations)), 6)
-    speed = round(clip.duration_seconds / median_wall, 6)
-    return {"wall_seconds": rounded, "median_wall_seconds": median_wall, "speed_x": speed}
+    if any(not math.isfinite(value) or value <= 0 for value in durations):
+        raise CalibrationError("engine duration must be finite and positive")
+    median_wall = median(durations)
+    speed = clip.duration_seconds / median_wall
+    return {"wall_seconds": durations, "median_wall_seconds": median_wall, "speed_x": speed}
 
 
 def simulation_result(file_speed: float, live_speed: float) -> dict[str, object]:

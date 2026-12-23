@@ -121,3 +121,36 @@ def test_paths_with_placeholder_names_stay_literal() -> None:
     model = Path("{run}.bin")
     command = harness.parse_command("asr {clip} {model} {run}")
     assert harness.expand_command(command, clip, model, Path("out"), 2) == ["asr", str(clip), str(model), "2"]
+
+
+def test_repetitions_have_fresh_outputs() -> None:
+    from unittest.mock import patch
+    from tools.calibration import run_calibration as harness
+
+    clip = harness.ClipInfo(Path("clip.wav"), 20.0, 320000, "fixture")
+    with patch.object(harness, "time_command", return_value=4.0) as invoke:
+        harness.measure_command(["asr", "{output}", "{run}"], clip, Path("model"), 3, 120.0)
+    commands = [call.args[0] for call in invoke.call_args_list]
+    assert [args[2] for args in commands] == ["1", "2", "3"]
+    assert len({args[1] for args in commands}) == 3
+
+
+def test_planner_speeds_preserve_threshold_precision() -> None:
+    from unittest.mock import patch
+    from tools.calibration import run_calibration as harness
+
+    clip = harness.ClipInfo(Path("clip.wav"), 20.0, 320000, "fixture")
+    for duration, threshold in ((80.00003, 0.25), (10.000001, 2.0)):
+        with patch.object(harness, "time_command", side_effect=[1.0, duration, 90.0]):
+            result = harness.measure_command(["asr"], clip, Path("model"), 3, 120.0)
+        assert result["speed_x"] == 20.0 / duration < threshold
+
+
+def test_unmeasurable_duration_is_a_calibration_error() -> None:
+    from unittest.mock import patch
+    import pytest
+    from tools.calibration import run_calibration as harness
+
+    clip = harness.ClipInfo(Path("clip.wav"), 20.0, 320000, "fixture")
+    with patch.object(harness, "time_command", return_value=0.0), pytest.raises(harness.CalibrationError):
+        harness.measure_command(["asr"], clip, Path("model"), 1, 120.0)

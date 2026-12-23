@@ -110,6 +110,13 @@ TEST_F(LogCapture, FieldsCannotCorruptJsonOrReplaceMetadata) {
     EXPECT_EQ(json_escape("a\"b"), "a\\\"b");
 }
 
+TEST_F(LogCapture, EquivalentKeysAfterUtf8RepairKeepTheFirstValue) {
+    info("test", "collision", {{"\xff", int64_t{1}}, {"\xfe", int64_t{2}}, {"\xef\xbf\xbd", int64_t{3}}});
+    const auto record = json::parse(lines_.at(0));
+    EXPECT_EQ(record.at("\xef\xbf\xbd"), 1);
+    EXPECT_EQ(record.size(), 5u);
+}
+
 TEST_F(LogCapture, StatefulSinkIsNotCopiedForEveryRecord) {
     set_sink([this, calls = 0](const std::string&) mutable { lines_.push_back(std::to_string(++calls)); });
     info("test", "first");

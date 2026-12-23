@@ -7,7 +7,6 @@
 #include <memory>
 #include <mutex>
 #include <nlohmann/json.hpp>
-#include <string_view>
 
 namespace subs::log {
 namespace {
@@ -31,14 +30,25 @@ std::string encode(const Json& value) {
     return value.dump(-1, ' ', false, Json::error_handler_t::replace);
 }
 
+// Deduplicate the names consumers will actually see. Distinct invalid bytes (e.g. FF and FE)
+// both become U+FFFD. Ordinary ASCII keys need no round trip through the JSON codec.
+std::string field_name(const char* key) {
+    const std::string name = key ? key : "";
+    for (unsigned char ch : name) {
+        if (ch >= 0x80) return Json::parse(encode(Json(name))).get<std::string>();
+    }
+    return name;
+}
+
 Json make_record(const Record& r, int64_t now_ms) {
     Json data = Json::object();
     data["ts_ms"] = now_ms;
     data["level"] = level_name(r.level);
     data["component"] = r.component ? r.component : "";
     data["event"] = r.event ? r.event : "";
-    for (const auto& [key, value] : r.fields) {
-        if (!key || std::string_view(key) == "job_id" || data.contains(key)) continue;
+    for (const auto& [raw_key, value] : r.fields) {
+        const auto key = field_name(raw_key);
+        if (!raw_key || key == "job_id" || data.contains(key)) continue;
         std::visit([&](const auto& item) { data[key] = item; }, value);
     }
     return data;

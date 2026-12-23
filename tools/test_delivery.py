@@ -64,3 +64,12 @@ def test_nightly_and_release_triggers() -> None:
     assert release["on"] == {"push": {"tags": ["v*"]}}
     assert release["jobs"]["build"]["needs"] == "validate"
     assert set(release["jobs"]["publish"]["needs"]) == {"validate", "build"}
+
+
+def test_release_stays_a_draft_and_builds_the_validated_commit() -> None:
+    jobs = workflow("release")["jobs"]
+    checkout, = [s for s in jobs["build"]["steps"] if s.get("uses", "").startswith("actions/checkout@")]
+    assert checkout["with"]["ref"] == "${{ needs.validate.outputs.commit }}"
+    draft, = [s["run"] for s in jobs["publish"]["steps"] if "gh release create" in s.get("run", "")]
+    assert "flags=(--draft --verify-tag " in draft
+    assert 'gh release create "$TAG" artifacts/* --repo "$GITHUB_REPOSITORY" "${flags[@]}"' in draft

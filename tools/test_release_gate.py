@@ -67,3 +67,14 @@ def test_gate_is_offline(case, environment, monkeypatch) -> None:
     assert output.called == passed
     if passed:
         output().write.assert_called_once_with(f"commit={COMMIT}\n")
+
+
+def test_api_failure_reports_status_without_raw_output(environment, monkeypatch, caplog) -> None:
+    _, output = environment
+    failure = gate.subprocess.CalledProcessError(1, ["gh", "api"], stderr="gh: private details (HTTP 403)")
+    process = Mock(side_effect=[Mock(stdout=COMMIT), failure])
+    monkeypatch.setattr(gate.subprocess, "run", process)
+    assert gate.main() == 1
+    assert "HTTP 403" in caplog.text
+    assert "private details" not in caplog.text
+    output.assert_not_called()

@@ -2,6 +2,7 @@
 import json
 import logging
 import os
+import re
 import subprocess
 
 import package_core
@@ -9,7 +10,13 @@ import package_core
 
 def command(*arguments: str) -> str:
     """Run a read-only command and propagate failures."""
-    return subprocess.run(arguments, check=True, capture_output=True, text=True, timeout=30).stdout.strip()
+    try:
+        return subprocess.run(arguments, check=True, capture_output=True, text=True, timeout=30).stdout.strip()
+    except subprocess.CalledProcessError as error:
+        # Keep the HTTP status without echoing arbitrary server text in release logs.
+        status = re.search(r"\bHTTP [1-5][0-9]{2}\b", error.stderr or "")
+        detail = f" ({status[0]})" if status else ""
+        raise ValueError(f"{arguments[0]} exited with {error.returncode}{detail}") from error
 
 
 def api(path: str, paginate: bool = False) -> dict | list[dict]:

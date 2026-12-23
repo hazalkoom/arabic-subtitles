@@ -22,7 +22,9 @@ bash tools/ci_build.sh windows
 
 Pass one existing directory. Exit 2 means usage or directory error, 1 means probe failure and 0 means a completed probe. Check the printed tier and reason even after exit 0: the planner can report `Unsupported`. Do not share raw stderr; the CLI may echo an invalid path.
 
-The device line uses MiB for RAM, dedicated video memory and disk available to the caller. ISA codes are 0 SSE4.2, 1 AVX, 2 AVX2 and 3 AVX-512. GPU codes are 0 none, 1 integrated and 2 discrete. See [planner types](../core/planner.hpp).
+The device line uses MiB for RAM, dedicated video memory and disk available to the caller. `x64` reports the native AMD64 architecture check. ISA codes are 0 baseline (no usable AVX), 1 AVX, 2 AVX2 and 3 AVX-512. Code 0 does not establish SSE4.2 support. GPU codes are 0 none, 1 integrated and 2 discrete. See [planner types](../core/planner.hpp).
+
+The `file:` line reports the initial engine recommendation and `use_gpu` flag. Compare `x64` with System type in Windows Settings. An engine name is a planning result, not a successful load or measurement.
 
 ## Tests and status
 

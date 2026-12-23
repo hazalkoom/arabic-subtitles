@@ -19,7 +19,7 @@ Before submitting, rebase on current `upstream/main`, resolve conflicts, repeat 
 ## Branches
 
 | Branch | Purpose | Lifetime |
-|---|---|---|
+| --- | --- | --- |
 | `main` | Integration branch. Pull requests only, green `ci-gate`, linear history, rebase merges | permanent |
 | `feat/<topic>`, `fix/<topic>`, `refactor/<topic>`, `docs/<topic>`, `test/<topic>`, `ci/<topic>`, `chore/<topic>` | One piece of work | up to 3 days, deleted on merge |
 | `release/<x.y>` | Created **only** when a released version needs a back-ported fix while `main` has moved on | until that line is retired |
@@ -36,19 +36,19 @@ That is the whole model: **one permanent branch**, short-lived topic branches, a
 
 ### Examples
 
-```
+```text
 feat(core): pack speech into 28 second windows
-fix(planner): use q4_0 on CPUs without AVX2
+fix(planner): use q4_0 on cpus without avx2
 refactor(log): split json escaping out of write
 docs(adr): record the worker-process decision
-ci: pin actions by commit sha
+ci(workflows): pin actions by commit sha
 ```
 
 ## Tags and versions
 
 - Semantic versioning: `vMAJOR.MINOR.PATCH`. Before 1.0, a MINOR bump may break things; say so in the notes.
-- Release candidates: `v0.2.0-rc.1`. Pre-releases are marked automatically.
-- Tags are signed, created on `main` only after the release PR merges, and **never moved or deleted** (a ruleset enforces it). A mistake means a new patch version.
+- Release candidates: `v0.2.0-rc.1`. The draft workflow marks release candidates as prereleases.
+- Sign release tags on `main` after the release PR merges and its main push CI passes. The ruleset prevents moving or deleting release tags. Verify signatures separately; the workflow checks the tag name and commit history. A mistake means a new patch version.
 - Milestone markers (`m0-done`, `m1-done`) are lightweight tags on `main` for the project history; they do not trigger releases.
 
 ## Pull requests

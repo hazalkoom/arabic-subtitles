@@ -1,6 +1,6 @@
 # Structured logging
 
-One JSON object per line (JSON Lines), UTF-8. The same field names are used by C++, Python and Kotlin so logs from every part of the system can be read together.
+One JSON object per line (JSON Lines), UTF-8. The C++ core implements this format. Python and Kotlin integrations are planned. The example illustrates a future worker event.
 
 ## Record shape
 
@@ -9,7 +9,7 @@ One JSON object per line (JSON Lines), UTF-8. The same field names are used by C
 ```
 
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `ts_ms` | Unix time, milliseconds |
 | `level` | `trace`, `debug`, `info`, `warn`, `error` |
 | `component` | The module: `planner`, `pipeline`, `worker`, `capture`, `ui`, `models` |
@@ -19,7 +19,7 @@ One JSON object per line (JSON Lines), UTF-8. The same field names are used by C
 
 ## Rules
 
-1. **No transcript text, no file names, no paths, no user names** at `info` or below. They are private. At `debug`, file names are replaced by a short hash.
+1. **No transcript text, no file names, no paths, no user names** at `info` or below. They are private. Callers must omit them. The logger neither detects sensitive fields nor hashes file names.
 2. Every error log carries `error_code` (from `ErrorCode`) and, if known, the failing `component`.
 3. Log **events and outcomes**, not narration: `window_done` with `duration_ms`, not "finished processing the window".
 4. Never log in a hot loop at `info`. Per-window records are `debug`.
@@ -36,10 +36,10 @@ Reserved metadata cannot be overridden. The first occurrence of an ordinary key 
 The current default is stderr. Rotating files and clipboard diagnostics are planned.
 
 | Process | Sink |
-|---|---|
-| App and worker | A rotating file in the user's local app-data folder: 5 MB, 3 files. Each process writes its own file; both carry `job_id` |
+| --- | --- |
+| Future app and worker | A rotating file in the user's local app-data folder: 5 MB, 3 files. Each process writes its own file; both carry `job_id` |
 | Tests | An in-memory vector (`set_sink`) |
-| Diagnostics | The last 200 lines plus device info are copied to the clipboard by "Copy diagnostics". Nothing is sent anywhere |
+| Future diagnostics | The last 200 lines plus device info are copied to the clipboard by "Copy diagnostics". Nothing is sent anywhere |
 
 ## Other languages (planned)
 
@@ -49,4 +49,4 @@ The current default is stderr. Rotating files and clipboard diagnostics are plan
 
 ## Levels in practice
 
-`error`: the user's job failed or an engine died. `warn`: something degraded but continued (GPU smoke test failed, fell back to CPU). `info`: lifecycle events (job started, worker loaded, job finished). `debug`: per-window detail. `trace`: off in releases.
+`error`: the user's job failed or an engine died. `warn`: something degraded but continued (GPU smoke test failed, fell back to CPU). `info`: lifecycle events (job started, worker loaded, job finished). `debug`: per-window detail. `trace`: most verbose. The initial minimum level is `info`; callers may change it.

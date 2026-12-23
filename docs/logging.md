@@ -29,7 +29,7 @@ One JSON object per line (JSON Lines), UTF-8. The same field names are used by C
 
 `write` and its severity wrappers never throw. A callback exception, formatting failure, failed stderr write or recursive emission increments `dropped_records()`. Filtered records do not count. Subsequent writes are still attempted. Constructing arguments before entry, configuring the logger and calling pure formatting helpers can still throw.
 
-Reserved metadata cannot be overridden. The first occurrence of an ordinary key wins. Null keys are skipped, null component/event names become empty strings and invalid levels format as `unknown`. Nonfinite numbers become JSON null; malformed UTF-8 is replaced with U+FFFD. Finite doubles use the JSON library's round-trip formatting.
+Reserved metadata cannot be overridden. The first occurrence of an ordinary key wins, after UTF-8 repair. Null keys are skipped, null component/event names become empty strings and invalid levels format as `unknown`. Nonfinite numbers become JSON null; malformed UTF-8 is replaced with U+FFFD. Finite doubles use the JSON library's round-trip formatting.
 
 ## Where logs go
 

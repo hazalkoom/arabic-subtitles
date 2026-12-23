@@ -8,8 +8,16 @@ There is **one** way in: the C interface in `src/core/core_c.h`. Everything cros
 - `int subs_plan(const char* device_json, char* out, int out_cap)`
 - `int subs_pack_windows(const char* segments_json, char* out, int out_cap)`
 - Return `>= 0`: bytes written, not counting the NUL. Return `< 0`: `-1` bad input, `-2` buffer too small, `-3` internal error.
-- No exceptions, no ownership transfer, no C++ types cross the boundary. Use a 64 KB output buffer.
+- No exceptions, no ownership transfer, no C++ types cross the boundary. Start with a 64 KB output buffer and retry with more space on `-2`.
 - Changing the shape of an existing JSON message means bumping `SUBS_ABI_VERSION` and updating this page and the tests in `tests/abi/`.
+
+## Input limits
+
+Device counts, build numbers and memory sizes must be nonnegative JSON integers up to 2147483647.
+For packing, supply at most 200000 ordered, non-overlapping pairs of integer milliseconds in the range
+0 through 172800000 (48 hours). End may equal start; empty intervals contribute no speech. Adjacent
+intervals are valid. The optional window limit is an integer from 1000 through 30000 ms, default 28000.
+Invalid values return `-1` before packing. The version 1 message shapes are unchanged.
 
 ## Python (used by the tools and tested in CI)
 
@@ -20,6 +28,8 @@ lib.subs_plan.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int]
 lib.subs_plan.restype = ctypes.c_int
 buf = ctypes.create_string_buffer(65536)
 n = lib.subs_plan(json.dumps({"isa": "sse42", "physical_cores": 2, "ram_mb": 3800}).encode(), buf, 65536)
+if n < 0:
+    raise ValueError(f"subs_plan failed: {n}")
 plan = json.loads(buf.raw[:n].decode("utf-8"))   # {"tier": "T0 Legacy", ...}
 ```
 

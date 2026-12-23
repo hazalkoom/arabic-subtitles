@@ -1,6 +1,7 @@
 // Window packer tests, including a property test over 500 random inputs.
 #include <gtest/gtest.h>
 
+#include <limits>
 #include <random>
 
 #include "window_pack.hpp"
@@ -11,6 +12,27 @@ namespace {
 
 TEST(WindowPack, EmptyInputGivesNoWindows) {
     EXPECT_TRUE(pack_windows({}).empty());
+}
+
+TEST(WindowPack, RejectsInvalidLimitsAndOverlappingSpeech) {
+    EXPECT_TRUE(pack_windows({{0, 1}}, 0).empty());
+    EXPECT_TRUE(pack_windows({{0, 1}}, -1).empty());
+    EXPECT_TRUE(pack_windows({{0, 1}}, 10, -1).empty());
+    EXPECT_TRUE(pack_windows({{0, 10}, {9, 20}}).empty());
+    EXPECT_TRUE(pack_windows({{5, 10}, {2, 4}}).empty());
+    EXPECT_TRUE(pack_windows({{-1, 2}}).empty());
+    EXPECT_TRUE(pack_windows({{0, 10}, {11, 9}}).empty());
+}
+
+TEST(WindowPack, FinalPieceCanEndAtLargestTimestamp) {
+    constexpr auto last = std::numeric_limits<int64_t>::max();
+    const auto windows = pack_windows({{last - 5, last}}, 3);
+    ASSERT_EQ(windows.size(), 2u);
+    EXPECT_EQ(windows.back().duration_ms, 2);
+    EXPECT_EQ(windows.back().to_source(2), last);
+    const auto sparse = pack_windows({{0, 1}, {last - 1, last}}, 3, last);
+    ASSERT_EQ(sparse.size(), 2u);
+    EXPECT_EQ(sparse.back().duration_ms, 1);
 }
 
 TEST(WindowPack, SingleSegmentMapsBackToSourceTime) {

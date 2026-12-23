@@ -57,3 +57,10 @@ def test_pack_windows(lib):
 def test_bad_json_returns_an_error_code(lib):
     buf = ctypes.create_string_buffer(64)
     assert lib.subs_plan(b"{broken", buf, 64) == -1
+
+
+def test_bad_numbers_are_rejected_before_conversion(lib):
+    assert call(lib, "subs_plan", {"physical_cores": 2**32 + 2}) == (-1, None)
+    assert call(lib, "subs_pack_windows", {"segments": [[411e99, 73000]]}) == (-1, None)
+    assert call(lib, "subs_pack_windows", {"segments": [[1, 5], [4, 6]]}) == (-1, None)
+    assert call(lib, "subs_pack_windows", {"segments": [], "max_window_ms": 1000.5}) == (-1, None)

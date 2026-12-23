@@ -3,6 +3,7 @@
 #include "core_c.h"
 
 #include <cstring>
+#include <limits>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <string>
@@ -14,6 +15,22 @@ namespace {
 
 using nlohmann::json;
 using namespace subs;
+
+void require(bool condition, const char* what) {
+    if (!condition) throw std::invalid_argument(what);
+}
+
+// Check the stored type and range before conversion: get<int>() would truncate 1.5 or overflow on 411e99.
+int64_t checked_number(const json& value, int64_t limit) {
+    require(value.is_number_integer() && value >= 0, "expected a nonnegative integer");
+    require(value.get<uint64_t>() <= static_cast<uint64_t>(limit), "integer out of range");
+    return value.get<int64_t>();
+}
+
+int device_number(const json& in, const char* key, int fallback) {
+    if (!in.contains(key)) return fallback;
+    return static_cast<int>(checked_number(in.at(key), std::numeric_limits<int>::max()));
+}
 
 Isa parse_isa(const std::string& s) {
     if (s == "sse42") return Isa::Sse42;
@@ -31,14 +48,15 @@ GpuKind parse_gpu(const std::string& s) {
 }
 
 DeviceInfo parse_device(const json& j) {
+    require(j.is_object(), "expected a device object");
     DeviceInfo d;
     d.x64 = j.value("x64", d.x64);
-    d.os_build = j.value("os_build", d.os_build);
-    d.physical_cores = j.value("physical_cores", d.physical_cores);
-    d.ram_mb = j.value("ram_mb", d.ram_mb);
-    d.disk_free_mb = j.value("disk_free_mb", d.disk_free_mb);
+    d.os_build = device_number(j, "os_build", d.os_build);
+    d.physical_cores = device_number(j, "physical_cores", d.physical_cores);
+    d.ram_mb = device_number(j, "ram_mb", d.ram_mb);
+    d.disk_free_mb = device_number(j, "disk_free_mb", d.disk_free_mb);
     d.vulkan_ok = j.value("vulkan_ok", d.vulkan_ok);
-    d.vram_mb = j.value("vram_mb", d.vram_mb);
+    d.vram_mb = device_number(j, "vram_mb", d.vram_mb);
     d.on_battery = j.value("on_battery", d.on_battery);
     if (j.contains("isa")) d.isa = parse_isa(j.at("isa").get<std::string>());
     if (j.contains("gpu")) d.gpu = parse_gpu(j.at("gpu").get<std::string>());
@@ -73,13 +91,10 @@ constexpr size_t kMaxSegments = 200000;
 constexpr int64_t kMinWindowMs = 1000;
 constexpr int64_t kMaxWindowLimitMs = 30000;
 
-void require(bool condition, const char* what) {
-    if (!condition) throw std::invalid_argument(what);
-}
-
 Seg parse_segment(const json& pair) {
-    const Seg s{pair.at(0).get<int64_t>(), pair.at(1).get<int64_t>()};
-    require(s.start_ms >= 0 && s.end_ms >= s.start_ms && s.end_ms <= kMaxMediaMs, "segment out of range");
+    require(pair.is_array() && pair.size() == 2, "expected an integer pair");
+    const Seg s{checked_number(pair.at(0), kMaxMediaMs), checked_number(pair.at(1), kMaxMediaMs)};
+    require(s.end_ms >= s.start_ms, "segment out of range");
     return s;
 }
 
@@ -87,7 +102,12 @@ std::vector<Seg> parse_segments(const json& j) {
     const json& list = j.at("segments");
     require(list.is_array() && list.size() <= kMaxSegments, "bad segment list");
     std::vector<Seg> segs;
-    for (const auto& pair : list) segs.push_back(parse_segment(pair));
+    segs.reserve(list.size());
+    for (const auto& pair : list) {
+        const Seg s = parse_segment(pair);
+        require(segs.empty() || s.start_ms >= segs.back().end_ms, "segments overlap or are unsorted");
+        segs.push_back(s);
+    }
     return segs;
 }
 
@@ -100,8 +120,9 @@ json window_json(const Window& w) {
 }
 
 json pack_json(const json& in) {
-    const int64_t max_ms = in.value("max_window_ms", kMaxWindowMs);
-    require(max_ms >= kMinWindowMs && max_ms <= kMaxWindowLimitMs, "max_window_ms out of range");
+    int64_t max_ms = kMaxWindowMs;
+    if (in.contains("max_window_ms")) max_ms = checked_number(in.at("max_window_ms"), kMaxWindowLimitMs);
+    require(max_ms >= kMinWindowMs, "max_window_ms out of range");
     json windows = json::array();
     for (const Window& w : pack_windows(parse_segments(in), max_ms)) windows.push_back(window_json(w));
     return {{"windows", windows}};
@@ -117,7 +138,7 @@ int copy_out(const std::string& text, char* out, int out_cap) {
 
 template <typename Fn>
 int run_json_call(const char* in, char* out, int out_cap, Fn fn) {
-    if (in == nullptr) return SUBS_ERR_BAD_INPUT;
+    if (in == nullptr || out == nullptr || out_cap <= 0) return SUBS_ERR_BAD_INPUT;
     try {
         return copy_out(fn(json::parse(in)).dump(), out, out_cap);
     } catch (const json::exception&) {

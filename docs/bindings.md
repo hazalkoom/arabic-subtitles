@@ -1,6 +1,6 @@
 # Using the core from other languages
 
-There is **one** way in: the C interface in `src/core/core_c.h`. Everything crosses it as UTF-8 JSON in a caller-supplied buffer.
+There is **one** way in: the C interface in `src/core/core_c.h`. The two data functions accept NUL-terminated UTF-8 JSON and write a NUL-terminated response into a caller-supplied buffer.
 
 ## Contract
 
@@ -19,11 +19,16 @@ For packing, supply at most 200000 ordered, non-overlapping pairs of integer mil
 intervals are valid. The optional window limit is an integer from 1000 through 30000 ms, default 28000.
 Invalid values return `-1` before packing. The version 1 message shapes are unchanged.
 
-## Python (used by the tools and tested in CI)
+## Python (tested in CI)
+
+Run this example from an unpacked native archive with a matching x64 Python interpreter.
 
 ```python
-import ctypes, json
-lib = ctypes.CDLL("libsubscore.so")          # subscore.dll on Windows
+import ctypes, json, sys
+from pathlib import Path
+
+library = "bin/subscore.dll" if sys.platform == "win32" else "lib/libsubscore.so"
+lib = ctypes.CDLL(str(Path(library).resolve(strict=True)))
 lib.subs_plan.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int]
 lib.subs_plan.restype = ctypes.c_int
 buf = ctypes.create_string_buffer(65536)
@@ -33,7 +38,7 @@ if n < 0:
 plan = json.loads(buf.raw[:n].decode("utf-8"))   # {"tier": "T0 Legacy", ...}
 ```
 
-The full test is `tests/abi/test_abi.py`; it runs in CI against the freshly built library.
+In the source tree, CTest sets `SUBSCORE_LIB` to the fresh build for `tests/abi/test_abi.py`. Direct pytest runs skip these tests when the variable is absent. The packager invokes pytest directly with the absolute staged library path because CTest would select the build tree again. Native header and import-library consumption remain untested.
 
 ## Kotlin on Android (design, not built yet)
 
@@ -41,7 +46,7 @@ A thin JNI layer (`android/app/src/main/cpp/bridge.cpp`) declares `external fun 
 
 ## C++ inside the repo
 
-C++ code in `ui`, `worker` and `platform_win` includes core headers directly and uses the typed API (`choose_plan`, `pack_windows`). The C interface exists for other languages; it is not a layer to route C++ through.
+The Windows diagnostic calls `choose_plan` through a C++ header. Future C++ UI and worker code should also use the typed API. The C interface exists for other languages; it is not a layer to route C++ through.
 
 ## Adding a function
 

@@ -11,34 +11,23 @@ planner chooses the tier. Core never includes Windows headers.
 
 ## Build and run on Windows
 
-    cmake --preset windows
-    cmake --build --preset windows
-    ctest --preset windows
-    .\build\windows\src\platform_win\Release\subs_probe.exe C:\
+Use Visual Studio 2022 with Desktop development with C++, a Windows SDK, Git Bash and x64 Python 3.12.
+From the repository root in Git Bash, with a clean Python environment active:
 
-The directory must exist. Disk space means bytes available to the caller for that directory.
-Empty paths and embedded NUL are rejected. Failed probes leave the caller's output unchanged;
-allocation failures become OutOfMemory, other exceptions Internal. Logs never include the directory.
+```bash
+python -m pip install "$(grep '^pytest==' tools/requirements.txt)" "$(grep '^cmake==' tools/requirements.txt)"
+bash tools/ci_build.sh windows
+./build/windows/src/platform_win/Release/subs_probe.exe .
+```
+
+Pass one existing directory. Exit 2 means usage or directory error, 1 means probe failure and 0 means a completed probe. Check the printed tier and reason even after exit 0: the planner can report `Unsupported`. Do not share raw stderr; the CLI may echo an invalid path.
+
+The device line uses MiB for RAM, dedicated video memory and disk available to the caller. ISA codes are 0 SSE4.2, 1 AVX, 2 AVX2 and 3 AVX-512. GPU codes are 0 none, 1 integrated and 2 discrete. See [planner types](../core/planner.hpp).
 
 ## Tests and status
 
-The recorded full `tools/check.sh` run (December 16, 2026) reports 23 tooling tests and 77
-development CTest entries: 76 GoogleTest cases plus one `abi_python` entry that executes five Python
-ABI cases. ASan/UBSan reports 76 native cases because the ABI test is excluded under sanitizers. Core
-static analysis and additional clang-tidy checks on the three portable platform sources passed. The
-[verification record](../../docs/superpowers/plans/2026-12-16-windows-device-probe.md) explains the
-temporary UBSan runtime configuration required by that host.
+The [December 16 record](../../docs/superpowers/plans/2026-12-16-windows-device-probe.md) covers MinGW cross-compilation. [M0 acceptance](../../docs/m0-acceptance.md) records hosted MSVC execution and outstanding checks on target PCs.
 
-Portable tests cover malformed records, conversions, failure atomicity, exceptions, path validation
-and throwing logging sinks. Windows-only tests cover real-machine invariants and invalid directories
-without creating, deleting or overwriting test files.
+Portable tests cover malformed records, conversions, empty and embedded-NUL paths, failure atomicity, exceptions and throwing logging sinks. Windows-specific tests cover probe invariants and invalid directories.
 
-The final Windows code links with cached MinGW under warnings-as-errors; its tests compile against
-the pinned GoogleTest headers. The CI workflow is configured to build and test with MSVC on a
-hosted Windows runner. **MSVC and real Windows execution remain unverified until a run succeeds.**
-Physical-machine behavior, GPU-driver differences and other hardware configurations also need
-validation. M0 is not complete until those checks and a real-machine tier run succeed.
-
-DXGI does not identify integrated versus discrete GPUs: dedicated memory of at least 512 MiB is a
-heuristic requiring hardware validation. Vulkan stays disabled until device creation and a one-second
-smoke test exist. Calibration still needs its real clip and engine.
+DXGI dedicated memory of at least 512 MiB is a classification heuristic. The probe returns `vulkan_ok=false` until device creation and a one-second smoke test exist. The diagnostic does not run a speech engine or measure calibration.

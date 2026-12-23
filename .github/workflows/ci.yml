@@ -103,6 +103,10 @@ jobs:
       - name: Build and run tests
         run: bash tools/ci_build.sh "${{ matrix.preset }}"
 
+      - name: Stage the release library and rerun its ABI tests
+        if: matrix.preset == 'release'
+        run: python tools/package_core.py linux-x64
+
   # ---- 4. static analysis for bugs ----
   tidy:
     runs-on: ubuntu-24.04
@@ -158,6 +162,9 @@ jobs:
           & $probe
           if ($LASTEXITCODE -ne 2) { throw 'Expected usage exit code 2' }
           exit 0
+
+      - name: Stage the Windows library and rerun its ABI tests
+        run: python tools/package_core.py windows-x64
 
   # ---- 7. Android shell (runs only when android/ or the core changed) ----
   android:

@@ -159,6 +159,12 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or !($report -match '^tier: ') -or !($report -match '^device: ')) {
             throw 'Missing or invalid device diagnostics'
           }
+          if (!($report -match '^device: .* x64=true$') -or !($report -match '^device: .* vulkan_ok=false ')) {
+            throw 'Expected an x64 device with Vulkan disabled'
+          }
+          if (!($report -match '^file: engine=\S+ use_gpu=false$')) {
+            throw 'Expected an initial file plan without GPU acceleration'
+          }
           & $probe
           if ($LASTEXITCODE -ne 2) { throw 'Expected usage exit code 2' }
           exit 0

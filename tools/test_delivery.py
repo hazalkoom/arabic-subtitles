@@ -47,7 +47,10 @@ def test_manual_publication_requires_validated_main() -> None:
 
 def test_validation_covers_changes_to_inputs() -> None:
     inputs = {
-        "docs": {"docs/**", "**/*.md", "src/core/**", "Doxyfile", ".markdownlint-cli2.yaml"},
+        "docs": {
+            "docs/**", "**/*.md", "src/**", "Doxyfile", ".markdownlint-cli2.yaml",
+            "tests/**", "tools/**", ".github/workflows/**", "docker/**", ".devcontainer/**",
+        },
         "docker": {"docker/**", ".devcontainer/**", "tools/requirements.txt"},
     }
     for name, paths in inputs.items():

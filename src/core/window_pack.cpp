@@ -11,16 +11,13 @@ int64_t segment_length(const Placement& p) {
     return p.src_end_ms - p.src_start_ms;
 }
 
-// Split any segment longer than one window into window-sized pieces (safety net; the VAD stage
-// should already have split long speech at its quietest point).
-std::vector<Seg> split_long_segments(const std::vector<Seg>& segs, int64_t max_window_ms) {
-    std::vector<Seg> pieces;
+bool ordered(const std::vector<Seg>& segs) {
+    int64_t previous_end_ms = 0;
     for (const Seg& s : segs) {
-        if (s.end_ms <= s.start_ms) continue;
-        for (int64_t a = s.start_ms; a < s.end_ms; a += max_window_ms)
-            pieces.push_back({a, std::min(a + max_window_ms, s.end_ms)});
+        if (s.start_ms < previous_end_ms || s.end_ms < s.start_ms) return false;
+        previous_end_ms = s.end_ms;
     }
-    return pieces;
+    return true;
 }
 
 // Pause between the window's last segment and the next one, clipped so long silences cost little.
@@ -36,8 +33,16 @@ void append_piece(Window& w, const Seg& piece, int64_t gap) {
     w.duration_ms = offset + (piece.end_ms - piece.start_ms);
 }
 
-bool fits(const Window& w, const Seg& piece, int64_t gap, int64_t max_window_ms) {
-    return w.parts.empty() || w.duration_ms + gap + (piece.end_ms - piece.start_ms) <= max_window_ms;
+void place(std::vector<Window>& out, const Seg& piece, int64_t max_window_ms, int64_t max_gap_ms) {
+    if (out.empty()) out.emplace_back();
+    const int64_t gap = clipped_gap(out.back(), piece, max_gap_ms);
+    const int64_t remaining_ms = max_window_ms - out.back().duration_ms;
+    if (gap > remaining_ms || piece.end_ms - piece.start_ms > remaining_ms - gap) {
+        out.emplace_back();
+        append_piece(out.back(), piece, 0);
+        return;
+    }
+    append_piece(out.back(), piece, gap);
 }
 
 }  // namespace
@@ -56,17 +61,17 @@ int64_t Window::to_source(int64_t win_ms) const {
 
 std::vector<Window> pack_windows(const std::vector<Seg>& segs, int64_t max_window_ms, int64_t max_gap_ms) {
     std::vector<Window> out;
-    Window cur;
-    for (const Seg& piece : split_long_segments(segs, max_window_ms)) {
-        int64_t gap = clipped_gap(cur, piece, max_gap_ms);
-        if (!fits(cur, piece, gap, max_window_ms)) {
-            out.push_back(std::move(cur));
-            cur = Window{};
-            gap = 0;
+    if (max_window_ms <= 0 || max_gap_ms < 0 || !ordered(segs)) return out;
+    // Split as we go to avoid a second list of pieces. Advance by the remaining length on the last
+    // iteration so even a 5 ms segment ending at INT64_MAX splits safely into 3 ms and 2 ms.
+    for (const Seg& s : segs) {
+        int64_t start_ms = s.start_ms;
+        while (start_ms < s.end_ms) {
+            const int64_t end_ms = start_ms + std::min(max_window_ms, s.end_ms - start_ms);
+            place(out, {start_ms, end_ms}, max_window_ms, max_gap_ms);
+            start_ms = end_ms;
         }
-        append_piece(cur, piece, gap);
     }
-    if (!cur.parts.empty()) out.push_back(std::move(cur));
     return out;
 }
 

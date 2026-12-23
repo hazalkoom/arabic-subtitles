@@ -63,6 +63,27 @@ TEST(Robustness, HugeRangesAreRejectedQuicklyInsteadOfLooping) {
     EXPECT_EQ(call_pack(R"({"segments":[[0,1000]],"max_window_ms":1})"), SUBS_ERR_BAD_INPUT);
 }
 
+TEST(Robustness, PackingRequiresOrderedIntegerPairs) {
+    EXPECT_EQ(call_pack(R"({"segments":[[411e99,73000]]})"), SUBS_ERR_BAD_INPUT);
+    EXPECT_EQ(call_pack(R"({"segments":[[0,1.5]]})"), SUBS_ERR_BAD_INPUT);
+    EXPECT_EQ(call_pack(R"({"segments":[[false,1]]})"), SUBS_ERR_BAD_INPUT);
+    EXPECT_EQ(call_pack(R"({"segments":[[1,2,3]]})"), SUBS_ERR_BAD_INPUT);
+    EXPECT_EQ(call_pack(R"({"segments":[[1,5],[4,7]]})"), SUBS_ERR_BAD_INPUT);
+    EXPECT_EQ(call_pack(R"({"segments":[[5,6],[1,3]]})"), SUBS_ERR_BAD_INPUT);
+    EXPECT_EQ(call_pack(R"({"segments":[],"max_window_ms":1e99})"), SUBS_ERR_BAD_INPUT);
+    EXPECT_EQ(call_pack(R"({"segments":[[0,172800001]]})"), SUBS_ERR_BAD_INPUT);
+    EXPECT_GT(call_pack(R"({"segments":[[0,0],[0,1000],[1000,1720]],"max_window_ms":1000})"), 0);
+    EXPECT_GT(call_pack(R"({"segments":[[172770000,172800000]],"max_window_ms":30000})"), 0);
+}
+
+TEST(Robustness, DeviceNumbersAreCheckedBeforeConversion) {
+    EXPECT_EQ(call_plan(R"({"ram_mb":true})"), SUBS_ERR_BAD_INPUT);
+    EXPECT_EQ(call_plan(R"({"physical_cores":1e100})"), SUBS_ERR_BAD_INPUT);
+    EXPECT_EQ(call_plan(R"({"vram_mb":18446744073709551615})"), SUBS_ERR_BAD_INPUT);
+    EXPECT_EQ(call_plan(R"({"os_build":2147483648})"), SUBS_ERR_BAD_INPUT);
+    EXPECT_EQ(call_plan(R"({"disk_free_mb":-1})"), SUBS_ERR_BAD_INPUT);
+}
+
 TEST(Robustness, DeeplyNestedJsonIsHandled) {
     const std::string deep(100000, '[');
     EXPECT_TRUE(is_known_result(call_plan(deep)));

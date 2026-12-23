@@ -31,9 +31,9 @@ struct Window {
 constexpr int64_t kMaxWindowMs = 28000;  // leave 2 s of headroom under Whisper's 30 s
 constexpr int64_t kMaxGapMs = 400;       // a pause longer than this is clipped to this
 
-// Input segments must be sorted and non-overlapping. Segments longer than max_window_ms are split into
-// pieces of at most max_window_ms (the caller should already have split at the quietest point; this is a
-// safety net).
+/// Pack ordered, non-overlapping source intervals in milliseconds, ignoring zero-length intervals.
+/// Split speech at max_window_ms and clip pauses to max_gap_ms. Return no windows for an invalid
+/// interval, negative gap limit, nonpositive window limit or no speech.
 std::vector<Window> pack_windows(const std::vector<Seg>& segs, int64_t max_window_ms = kMaxWindowMs,
                                  int64_t max_gap_ms = kMaxGapMs);
 

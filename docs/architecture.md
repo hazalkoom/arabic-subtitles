@@ -2,6 +2,8 @@
 
 ## The shape
 
+Target architecture. See the [roadmap](index.md) for the implemented subset.
+
 ```
 +---------------------------------------------------------------+
 | SHELLS   Windows: Qt 6.8     Android (later): Kotlin + Compose |
@@ -48,7 +50,7 @@
 | Core and other languages | `core_c.h`: JSON in, JSON out, return codes | One binding path for Python, Kotlin and C |
 | App and logging backend | `log::set_sink` | Logs go to a file, a ring buffer or a test, with no change in callers |
 
-## Data flow, file mode
+## Data flow, file mode (planned)
 
 1. Probe the machine, plan a tier, calibrate once.
 2. Decode the media to 16 kHz mono PCM (streamed).
@@ -64,7 +66,7 @@
 | Pure C++ core with a C interface | One implementation for every platform and language | Writing JSON marshalling by hand; some boilerplate |
 | Worker process per engine | Crash isolation, easy fallback to CPU or a smaller model | A second executable and an IPC protocol |
 | 20-line function limit | Small, nameable, testable units | More functions; reviewers must read names carefully |
-| Squash-merge, trunk-based | Linear, readable history; small PRs | Branch commits are not kept on `main` |
+| Rebase PRs onto `main` | Linear history with each logical step retained | Commit IDs change during merge |
 | No telemetry | Trust and privacy | Bugs are found from user-pasted diagnostics, not from dashboards |
 
 See `adr/` for the full decisions.

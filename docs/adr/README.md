@@ -8,6 +8,7 @@ One page per significant decision: context, decision, consequences. Add a new nu
 - [0004: Speech engines run in a separate worker process](0004-worker-process.md) (accepted)
 - [0005: Build ggml with runtime CPU variants and backends as DLLs](0005-ggml-runtime-cpu-variants.md) (accepted)
 - [0006: Models are downloaded and verified, never committed or re-hosted](0006-models-are-downloaded.md) (accepted)
-- [0007: Trunk-based development with squash merges](0007-trunk-based-squash.md) (accepted)
+- [0007: Trunk-based development with squash merges](0007-trunk-based-squash.md) (superseded by 0010)
 - [0008: Size and complexity limits are enforced by tools](0008-enforced-size-limits.md) (accepted)
 - [0009: Android uses a Kotlin shell over the shared core](0009-android-kotlin-shell.md) (proposed)
+- [0010: Retain logical commits with rebase merges](0010-trunk-based-rebase.md) (accepted)

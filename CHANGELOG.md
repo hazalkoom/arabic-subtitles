@@ -16,5 +16,5 @@ All notable changes are listed here, newest first. The release workflow also gen
 ### Fixed
 
 - Reject malformed numbers before conversion and unordered speech before splitting. Pack directly into windows without an intermediate list or overflowing the final timestamp.
-
+- Contain failed and recursive log delivery, preserve callback state and encode fields as valid JSON.
 - Logging concurrency test now checks the parsed JSON object, avoiding an ignored-result error with GCC 16 while strengthening its assertion.

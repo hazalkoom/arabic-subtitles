@@ -4,76 +4,44 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <memory>
 #include <mutex>
+#include <nlohmann/json.hpp>
+#include <string_view>
 
 namespace subs::log {
 namespace {
 
-std::mutex g_mutex;  // guards the sink and the job id; formatting happens outside the lock
-Sink g_sink;
+using Json = nlohmann::ordered_json;
+std::mutex g_config;
+std::mutex g_delivery;
+std::shared_ptr<Sink> g_sink;
 std::string g_job_id;
 std::atomic<Level> g_min_level{Level::Info};
+std::atomic<uint64_t> g_dropped{0};
+thread_local bool g_writing = false;
 
-const char* level_name(Level l) {
+const char* level_name(Level level) {
     static const char* const names[] = {"trace", "debug", "info", "warn", "error"};
-    return names[static_cast<int>(l)];
+    if (level < Level::Trace || level > Level::Error) return "unknown";
+    return names[static_cast<int>(level)];
 }
 
-void append_control_escape(std::string& out, unsigned char c) {
-    char buf[8];
-    std::snprintf(buf, sizeof buf, "\\u%04x", c);
-    out += buf;
+std::string encode(const Json& value) {
+    return value.dump(-1, ' ', false, Json::error_handler_t::replace);
 }
 
-// The two-character escape for characters JSON names explicitly, or nullptr if there is none.
-const char* short_escape(char ch) {
-    switch (ch) {
-        case '"':
-            return "\\\"";
-        case '\\':
-            return "\\\\";
-        case '\n':
-            return "\\n";
-        case '\r':
-            return "\\r";
-        case '\t':
-            return "\\t";
-        default:
-            return nullptr;
+Json make_record(const Record& r, int64_t now_ms) {
+    Json data = Json::object();
+    data["ts_ms"] = now_ms;
+    data["level"] = level_name(r.level);
+    data["component"] = r.component ? r.component : "";
+    data["event"] = r.event ? r.event : "";
+    for (const auto& [key, value] : r.fields) {
+        if (!key || std::string_view(key) == "job_id" || data.contains(key)) continue;
+        std::visit([&](const auto& item) { data[key] = item; }, value);
     }
-}
-
-void append_escaped_char(std::string& out, char ch) {
-    if (const char* esc = short_escape(ch)) {
-        out += esc;
-        return;
-    }
-    const auto c = static_cast<unsigned char>(ch);
-    if (c < 0x20)
-        append_control_escape(out, c);
-    else
-        out += ch;
-}
-
-void append_value(std::string& out, const Value& v) {
-    if (const auto* s = std::get_if<std::string>(&v)) {
-        out += '"' + json_escape(*s) + '"';
-    } else if (const auto* i = std::get_if<int64_t>(&v)) {
-        out += std::to_string(*i);
-    } else if (const auto* b = std::get_if<bool>(&v)) {
-        out += *b ? "true" : "false";
-    } else {
-        char buf[32];
-        std::snprintf(buf, sizeof buf, "%.6g", std::get<double>(v));
-        out += buf;
-    }
-}
-
-void append_field(std::string& out, const char* key, const Value& v) {
-    out += ",\"";
-    out += key;
-    out += "\":";
-    append_value(out, v);
+    return data;
 }
 
 int64_t unix_ms_now() {
@@ -81,31 +49,40 @@ int64_t unix_ms_now() {
     return duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
 }
 
-void default_sink(const std::string& line) {
-    std::fprintf(stderr, "%s\n", line.c_str());
+// Why: a sink can replace itself or update the job ID while it runs.
+// How: serialize deliveries separately, retaining the current callback across configuration changes.
+// Example: sink A installs B during record 1; A finishes record 1 and B receives record 2.
+void deliver(Json data) {
+    std::lock_guard<std::mutex> delivery(g_delivery);
+    std::shared_ptr<Sink> sink;
+    {
+        std::lock_guard<std::mutex> config(g_config);
+        sink = g_sink;
+        if (!g_job_id.empty()) data["job_id"] = g_job_id;
+    }
+    const auto line = encode(data);
+    if (sink) {
+        (*sink)(line);
+    } else if (std::fprintf(stderr, "%s\n", line.c_str()) < 0) {
+        ++g_dropped;
+    }
 }
 
 }  // namespace
 
 std::string json_escape(const std::string& s) {
-    std::string out;
-    out.reserve(s.size() + 2);
-    for (char ch : s) append_escaped_char(out, ch);
-    return out;
+    const auto quoted = encode(Json(s));
+    return quoted.substr(1, quoted.size() - 2);
 }
 
 std::string format_record(const Record& r, int64_t now_ms) {
-    std::string out = "{\"ts_ms\":" + std::to_string(now_ms);
-    out += std::string(",\"level\":\"") + level_name(r.level) + "\"";
-    out += std::string(",\"component\":\"") + json_escape(r.component) + "\"";
-    out += std::string(",\"event\":\"") + json_escape(r.event) + "\"";
-    for (const Field& f : r.fields) append_field(out, f.first, f.second);
-    return out + "}";
+    return encode(make_record(r, now_ms));
 }
 
 void set_sink(Sink sink) {
-    std::lock_guard<std::mutex> lock(g_mutex);
-    g_sink = std::move(sink);
+    auto next = sink ? std::make_shared<Sink>(std::move(sink)) : nullptr;
+    std::lock_guard<std::mutex> config(g_config);
+    g_sink.swap(next);  // destroy the old callable after unlocking
 }
 
 void set_min_level(Level l) {
@@ -113,19 +90,27 @@ void set_min_level(Level l) {
 }
 
 void set_job_id(std::string id) {
-    std::lock_guard<std::mutex> lock(g_mutex);
+    std::lock_guard<std::mutex> config(g_config);
     g_job_id = std::move(id);
 }
 
-void write(Level level, const char* component, const char* event, std::initializer_list<Field> fields) {
+uint64_t dropped_records() noexcept {
+    return g_dropped.load();
+}
+
+void write(Level level, const char* component, const char* event, std::initializer_list<Field> fields) noexcept {
     if (level < g_min_level.load()) return;
-    std::string line = format_record(Record{level, component, event, fields}, unix_ms_now());
-    std::lock_guard<std::mutex> lock(g_mutex);
-    if (!g_job_id.empty()) line.insert(line.size() - 1, ",\"job_id\":\"" + json_escape(g_job_id) + "\"");
-    if (g_sink)
-        g_sink(line);
-    else
-        default_sink(line);
+    if (g_writing) {
+        ++g_dropped;
+        return;
+    }
+    g_writing = true;
+    try {
+        deliver(make_record({level, component, event, fields}, unix_ms_now()));
+    } catch (...) {
+        ++g_dropped;  // reporting a logging failure through the same sink would recurse
+    }
+    g_writing = false;
 }
 
 }  // namespace subs::log

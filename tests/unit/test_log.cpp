@@ -1,7 +1,9 @@
 // Logger tests: valid JSON, correct escaping (Arabic stays UTF-8), level filtering, job id attachment.
 #include <gtest/gtest.h>
 
+#include <limits>
 #include <nlohmann/json.hpp>
+#include <stdexcept>
 #include <thread>
 #include <vector>
 
@@ -64,6 +66,66 @@ TEST_F(LogCapture, JobIdIsAttachedUntilCleared) {
     set_job_id("");
     info("pipeline", "job_finished");
     EXPECT_FALSE(json::parse(lines_.at(1)).contains("job_id"));
+}
+
+TEST_F(LogCapture, ThrowingSinkDoesNotEscapeOrDisableLaterWrites) {
+    static_assert(noexcept(write(Level::Info, "test", "event", {})));
+    const auto before = dropped_records();
+    int calls = 0;
+    set_sink([&](const std::string& line) {
+        if (++calls == 1) throw std::runtime_error("sink failure");
+        lines_.push_back(line);
+    });
+    EXPECT_NO_THROW(info("test", "first"));
+    EXPECT_EQ(dropped_records(), before + 1);
+    info("test", "second");
+    ASSERT_EQ(lines_.size(), 1u);
+    EXPECT_EQ(json::parse(lines_.front())["event"], "second");
+}
+
+TEST_F(LogCapture, CallbackCanUpdateConfigurationWithoutRecursingForever) {
+    set_sink([this](const std::string&) {
+        info("test", "nested");
+        set_job_id("next");
+        set_sink([this](const std::string& line) { lines_.push_back(line); });
+        lines_.emplace_back("original delivered");
+    });
+    info("test", "first");
+    info("test", "second");
+    set_job_id("");
+    ASSERT_EQ(lines_.size(), 2u);
+    EXPECT_EQ(lines_.front(), "original delivered");
+    EXPECT_EQ(json::parse(lines_.back())["job_id"], "next");
+}
+
+TEST_F(LogCapture, FieldsCannotCorruptJsonOrReplaceMetadata) {
+    const auto inf = std::numeric_limits<double>::infinity();
+    info("test", "valid", {{"odd\"\n", inf}, {"event", false}, {"job_id", true}, {"bad", std::string("\xff")}});
+    ASSERT_EQ(lines_.size(), 1u);
+    const auto record = json::parse(lines_.front());
+    EXPECT_EQ(record.at("event"), "valid");
+    EXPECT_FALSE(record.contains("job_id"));
+    EXPECT_TRUE(record.at("odd\"\n").is_null());
+    EXPECT_EQ(record.at("bad"), "\xef\xbf\xbd");
+    EXPECT_EQ(json_escape("a\"b"), "a\\\"b");
+}
+
+TEST_F(LogCapture, StatefulSinkIsNotCopiedForEveryRecord) {
+    set_sink([this, calls = 0](const std::string&) mutable { lines_.push_back(std::to_string(++calls)); });
+    info("test", "first");
+    info("test", "second");
+    EXPECT_EQ(lines_, (std::vector<std::string>{"1", "2"}));
+}
+
+TEST_F(LogCapture, InvalidMetadataStillProducesJson) {
+    const auto invalid = static_cast<Level>(99);
+    const auto line = format_record({invalid, nullptr, nullptr, {{nullptr, true}, {"value", 0.125}}}, 42);
+    const auto record = json::parse(line);
+    EXPECT_EQ(record.at("level"), "unknown");
+    EXPECT_EQ(record.at("component"), "");
+    EXPECT_EQ(record.at("event"), "");
+    EXPECT_EQ(record.at("value"), 0.125);
+    EXPECT_EQ(record.size(), 5u);
 }
 
 TEST_F(LogCapture, ConcurrentWritersNeverInterleaveLines) {

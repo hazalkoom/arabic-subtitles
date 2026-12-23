@@ -5,7 +5,12 @@ on:
     paths:
       - 'docs/**'
       - '**/*.md'
-      - 'src/core/**'
+      - 'src/**'
+      - 'tools/**'
+      - 'tests/**'
+      - 'docker/**'
+      - '.devcontainer/**'
+      - '.github/workflows/**'
       - Doxyfile
       - .markdownlint-cli2.yaml
       - .github/workflows/docs.yml
@@ -14,7 +19,12 @@ on:
     paths:
       - 'docs/**'
       - '**/*.md'
-      - 'src/core/**'
+      - 'src/**'
+      - 'tools/**'
+      - 'tests/**'
+      - 'docker/**'
+      - '.devcontainer/**'
+      - '.github/workflows/**'
       - Doxyfile
       - .markdownlint-cli2.yaml
       - .github/workflows/docs.yml

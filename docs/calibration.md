@@ -32,7 +32,7 @@ Real mode requires all of the following before it starts a process:
 The default duration check accepts 20.0 ± 0.5 seconds. Use `--expected-seconds` and
 `--duration-tolerance` only when the recorded calibration procedure intentionally uses a
 different clip. The command templates must contain `{clip}` and `{model}`. They may also use
-`{output}` for a temporary output path and `{run}` for the one-based repetition number.
+`{output}` for a fresh temporary output path per invocation and `{run}` for the one-based repetition number.
 Both templates are checked before either measurement starts. Use POSIX quoting even on Windows,
 for example `"C:/Program Files/ASR/engine.exe" --input {clip} --model {model}`. Paths inserted
 for placeholders stay literal, including spaces. Commands launch without a shell. Empty or
@@ -56,7 +56,7 @@ python3 tools/calibration/run_calibration.py \
 ```
 
 For each command, the harness records wall-clock seconds for every completed process and
-uses the median. Timing includes process startup, model loading and output. Run the live command
+uses the median. Keep the unrounded values for planner decisions near a threshold. Timing includes process startup, model loading and output. Run the live command
 without real-time pacing to measure maximum throughput. Speed is `clip_duration_seconds / median_wall_seconds`, expressed as
 audio-seconds per wall-clock-second (`x real time`). The JSON also records SHA-256 digests
 for the clip and both models, command templates, run count, and timeout so a result can be

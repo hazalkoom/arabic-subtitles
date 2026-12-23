@@ -33,7 +33,10 @@ The default duration check accepts 20.0 ± 0.5 seconds. Use `--expected-seconds`
 `--duration-tolerance` only when the recorded calibration procedure intentionally uses a
 different clip. The command templates must contain `{clip}` and `{model}`. They may also use
 `{output}` for a temporary output path and `{run}` for the one-based repetition number.
-Commands are parsed with `shlex` and launched without a shell. A non-zero exit or timeout
+Both templates are checked before either measurement starts. Use POSIX quoting even on Windows,
+for example `"C:/Program Files/ASR/engine.exe" --input {clip} --model {model}`. Paths inserted
+for placeholders stay literal, including spaces. Commands launch without a shell. Empty or
+truncated PCM, non-finite timing settings, and malformed templates are rejected. A non-zero exit or timeout
 fails the run; the harness does not turn a failed command into a speed. `--runs` defaults to 3
 and accepts 1–10. `--timeout` defaults to 120 seconds per invocation. Allow more time on slow machines.
 

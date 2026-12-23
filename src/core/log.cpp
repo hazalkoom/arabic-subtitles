@@ -33,7 +33,7 @@ std::string encode(const Json& value) {
 // Deduplicate the names consumers will actually see. Distinct invalid bytes (e.g. FF and FE)
 // both become U+FFFD. Ordinary ASCII keys need no round trip through the JSON codec.
 std::string field_name(const char* key) {
-    const std::string name = key ? key : "";
+    std::string name = key ? key : "";
     for (unsigned char ch : name) {
         if (ch >= 0x80) return Json::parse(encode(Json(name))).get<std::string>();
     }

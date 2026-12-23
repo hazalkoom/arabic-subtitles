@@ -13,6 +13,9 @@ on:
 permissions:
   contents: read
 
+env:
+  UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -29,6 +32,14 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Check each commit that will land on main
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git log --format=%s "$BASE_SHA..$HEAD_SHA" | python3 tools/check_commit_msg.py --subjects
       - id: filter
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -159,6 +170,8 @@ jobs:
         working-directory: android
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Build and test Android
         run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
 

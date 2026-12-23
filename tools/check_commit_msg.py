@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that a commit message (or a PR title, which becomes the squash-commit message) follows
+"""Check that a commit message or a PR title follows
 Conventional Commits: `type(scope)!: subject`.
 
 Usage:  check_commit_msg.py "feat(core): add window packer"
@@ -18,7 +18,7 @@ MAX_FIRST_LINE = 72
 PATTERN = re.compile(r"^(?P<type>[a-z]+)(\((?P<scope>[a-z0-9][a-z0-9/_-]*)\))?(?P<breaking>!)?: (?P<subject>.+)$")
 
 
-def problems(message: str):
+def problems(message: str) -> list[str]:
     """Return a list of human-readable problems; empty means the message is fine."""
     first_line = message.strip().splitlines()[0] if message.strip() else ""
     if first_line.startswith(("Merge ", "Revert \"", "fixup! ", "squash! ")):
@@ -39,6 +39,13 @@ def problems(message: str):
     return found
 
 
+def retained_problems(subject: str) -> list[str]:
+    """Reject temporary hook exceptions in a PR title or retained commit subject."""
+    if not PATTERN.fullmatch(subject) or subject != subject.strip():
+        return ["expected a Conventional Commit subject"]
+    return problems(subject)
+
+
 def read_message(argv):
     """The message from argv (text, or the path git passes to a commit-msg hook) or from PR_TITLE."""
     if len(argv) <= 1:
@@ -48,12 +55,19 @@ def read_message(argv):
 
 
 def main(argv):
-    message = read_message(argv)
-    errors = problems(message)
+    if argv[1:] == ["--subjects"]:
+        subjects = sys.stdin.read().splitlines()
+        errors = [f"commit {i}: {err}" for i, line in enumerate(subjects, 1) for err in retained_problems(line)]
+        if not subjects:
+            errors.append("empty pull request commit range")
+    elif len(argv) == 1:
+        errors = retained_problems(read_message(argv))
+    else:
+        errors = problems(read_message(argv))
     for error in errors:
         print(f"commit message: {error}")
     if errors:
-        print("See docs/contributing.md, section 'Commit messages'.")
+        print("See docs/contributing.md, section 'Commits'.")
     return 1 if errors else 0
 
 

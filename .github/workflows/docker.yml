@@ -1,0 +1,95 @@
+name: Development image
+
+on:
+  pull_request:
+    paths:
+      - 'docker/**'
+      - '.devcontainer/**'
+      - tools/requirements.txt
+      - .github/workflows/docker.yml
+  push:
+    branches: [main]
+    paths:
+      - 'docker/**'
+      - '.devcontainer/**'
+      - tools/requirements.txt
+      - .github/workflows/docker.yml
+  workflow_dispatch:
+    inputs:
+      publish_image:
+        description: Push the tested development image to GHCR
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the development image
+        run: |
+          python3 -m json.tool .devcontainer/devcontainer.json >/dev/null
+          docker build -t arabic-subtitles-ci:smoke -f docker/Dockerfile.ci .
+      - name: Exercise tools as the development user
+        run: |
+          docker run --rm --network none -i arabic-subtitles-ci:smoke bash -euo pipefail <<'SH'
+          test "$(id -un)" = dev
+          test -w "$HOME"
+          test -w /workspace
+          test "$(command -v python3)" = /opt/venv/bin/python3
+          python3 -m pip check
+          python3 -m pytest --version
+          for tool in cmake ctest ninja clang-format clang-tidy clang++ shellcheck yamllint gcovr lizard doxygen; do
+            "$tool" --version
+          done
+          actionlint -version
+          dot -V
+          printf '%s\n' '#include <optional>' 'int main() { return std::optional<int>{0}.value(); }' |
+            c++ -std=c++17 -Wall -Wextra -Werror -x c++ -o smoke -
+          ./smoke
+          SH
+      - name: Save the tested image
+        if: >-
+          github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+          github.repository == 'hazalkoom/arabic-subtitles' && inputs.publish_image
+        run: docker save -o image.tar arabic-subtitles-ci:smoke
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: >-
+          github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+          github.repository == 'hazalkoom/arabic-subtitles' && inputs.publish_image
+        with:
+          name: tested-image
+          path: image.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: validate
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.repository == 'hazalkoom/arabic-subtitles' && inputs.publish_image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tested-image
+      - run: docker load -i image.tar
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Push by commit
+        run: |
+          image="ghcr.io/$GITHUB_REPOSITORY/ci:$GITHUB_SHA"
+          docker tag arabic-subtitles-ci:smoke "$image"
+          docker push "$image"

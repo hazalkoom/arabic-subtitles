@@ -1,6 +1,9 @@
 {
-  "name": "arabic-subtitles (Linux, same image as CI)",
-  "build": { "dockerfile": "../docker/Dockerfile.ci", "context": ".." },
+  "name": "arabic-subtitles (Linux development)",
+  "build": {
+    "dockerfile": "../docker/Dockerfile.ci",
+    "context": ".."
+  },
   "remoteUser": "dev",
   "customizations": {
     "vscode": {
@@ -11,8 +14,16 @@
         "redhat.vscode-yaml",
         "DavidAnson.vscode-markdownlint"
       ],
-      "settings": { "editor.formatOnSave": true, "C_Cpp.default.compileCommands": "${workspaceFolder}/build/dev/compile_commands.json" }
+      "settings": {
+        "editor.formatOnSave": true,
+        "C_Cpp.default.compileCommands": "${workspaceFolder}/build/dev/compile_commands.json",
+        "cmake.cmakePath": "/opt/venv/bin/cmake"
+      }
     }
   },
-  "postCreateCommand": "cmake --preset dev"
+  "postCreateCommand": "cmake --preset dev",
+  "updateRemoteUserUID": true,
+  "remoteEnv": {
+    "PATH": "/opt/venv/bin:${containerEnv:PATH}"
+  }
 }

@@ -47,7 +47,7 @@
       "generator": "Visual Studio 17 2022",
       "architecture": "x64",
       "binaryDir": "${sourceDir}/build/windows",
-      "cacheVariables": { "SUBS_WARNINGS_AS_ERRORS": "OFF" }
+      "cacheVariables": { "SUBS_WARNINGS_AS_ERRORS": "ON" }
     }
   ],
   "buildPresets": [

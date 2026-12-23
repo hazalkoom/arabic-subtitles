@@ -3,7 +3,7 @@
 Every dependency and model, with its licence, the source, and the date the licence was checked. A new row is required before a dependency is added (AGENTS.md section 7). "Checked" means someone opened the LICENSE file of the exact artifact, not just the repository headline.
 
 | Component | Used for | Licence | Source | Checked | Status |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | nlohmann/json 3.12.0 | JSON in the C interface | MIT | github.com/nlohmann/json | 2026-12-14 | in use |
 | GoogleTest 1.17.0 | Unit tests (test only, not shipped) | BSD-3-Clause | github.com/google/googletest | 2026-12-14 | in use |
 | whisper.cpp / ggml v1.9.6 | Whisper inference | MIT | github.com/ggml-org/whisper.cpp | 2026-12-14 | planned (M1) |

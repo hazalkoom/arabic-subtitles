@@ -14,7 +14,7 @@ Read this before changing anything. Every rule marked **[enforced]** is checked 
 An offline Arabic subtitle maker (file to SRT, live captions) built as a pure C++17 `core` plus thin shells for each platform. It must run on weak and old hardware. Read `docs/architecture.md` (10 minutes) before your first change.
 
 | Directory | What lives there | May depend on |
-|---|---|---|
+| --- | --- | --- |
 | `src/core/` | Pure logic: planner, window packer, line builder, logging, the C interface | standard library, nlohmann/json |
 | `src/worker/` | `asr_worker.exe`: the only code that links ggml or Moonshine | `core`, engine libraries |
 | `src/platform_win/` | Windows APIs (probe, audio capture, power) | `core`, Windows headers |
@@ -34,7 +34,7 @@ An offline Arabic subtitle maker (file to SRT, live captions) built as a pure C+
 ## 3. Size limits [enforced unless marked]
 
 | Thing | Limit | Tool |
-|---|---|---|
+| --- | --- | --- |
 | Function (signature to closing brace) | **20 lines**, aim for 10 | lizard `-L 20` |
 | Function parameters | **4**. More means you need a struct | lizard `-a 4` |
 | Cyclomatic complexity per function | **8** | lizard `-C 8` |

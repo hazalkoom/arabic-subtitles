@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import shlex
 import subprocess
 import sys
@@ -30,7 +31,7 @@ REQUIRED_PLACEHOLDERS = ("{clip}", "{model}")
 
 
 class CalibrationError(ValueError):
-    """A user input or external command prevented calibration."""
+    """Invalid calibration input or failed engine command."""
 
 
 @dataclass(frozen=True)
@@ -52,23 +53,35 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def checked_duration(stream: wave.Wave_read) -> float:
+    """Check PCM metadata and the final declared frame, then return seconds."""
+    params = stream.getparams()
+    format_info = (params.nchannels, params.sampwidth, params.framerate, params.comptype)
+    if format_info != (1, 2, 16000, "NONE"):
+        raise CalibrationError("clip must be mono, 16-bit PCM at 16 kHz")
+    if params.nframes == 0:
+        raise CalibrationError("clip is empty")
+    # A valid header can outlive a partial copy. Check the final frame without loading the whole clip.
+    stream.setpos(params.nframes - 1)
+    if len(stream.readframes(1)) != params.nchannels * params.sampwidth:
+        raise CalibrationError("clip is truncated")
+    return params.nframes / params.framerate
+
+
 def read_clip(path: Path, expected: float, tolerance: float) -> ClipInfo:
     """Validate the M0 clip format and duration before an engine can run."""
     if not path.is_file():
         raise CalibrationError(f"clip does not exist: {path}")
     try:
         with wave.open(str(path), "rb") as stream:
-            params = stream.getparams()
-            duration = stream.getnframes() / stream.getframerate()
-    except (wave.Error, EOFError, ZeroDivisionError) as error:
+            duration = checked_duration(stream)
+            frames = stream.getnframes()
+    except (wave.Error, EOFError, RuntimeError) as error:
         raise CalibrationError(f"clip is not a readable WAV: {path}") from error
-    format_info = (params.nchannels, params.sampwidth, params.framerate, params.comptype)
-    if format_info != (1, 2, 16000, "NONE"):
-        raise CalibrationError("clip must be mono, 16-bit PCM at 16 kHz")
     if abs(duration - expected) > tolerance:
         message = f"clip duration {duration:.3f}s is outside {expected:.3f}s ± {tolerance:.3f}s"
         raise CalibrationError(message)
-    return ClipInfo(path.resolve(), duration, params.nframes, sha256_file(path))
+    return ClipInfo(path.resolve(), duration, frames, sha256_file(path))
 
 
 def require_existing(path: Path, label: str) -> Path:
@@ -86,7 +99,7 @@ def parse_command(template: str) -> list[str]:
         raise CalibrationError(f"invalid command quoting: {error}") from error
     if not command:
         raise CalibrationError("engine command must not be empty")
-    missing = [item for item in REQUIRED_PLACEHOLDERS if item not in template]
+    missing = [item for item in REQUIRED_PLACEHOLDERS if not any(item in arg for arg in command)]
     if missing:
         raise CalibrationError(f"engine command must contain {', '.join(missing)}")
     return command
@@ -100,9 +113,7 @@ def expand_command(command: Sequence[str], clip: Path, model: Path, output: Path
 
 def replace_placeholders(value: str, replacements: dict[str, str]) -> str:
     """Replace all known placeholders in one parsed command argument."""
-    for placeholder, replacement in replacements.items():
-        value = value.replace(placeholder, replacement)
-    return value
+    return re.sub(r"\{(?:clip|model|output|run)\}", lambda token: replacements[token[0]], value)
 
 
 def time_command(command: Sequence[str], timeout: float) -> float:
@@ -113,7 +124,7 @@ def time_command(command: Sequence[str], timeout: float) -> float:
             command, check=False, timeout=timeout,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
-    except (OSError, subprocess.TimeoutExpired) as error:
+    except (OSError, OverflowError, subprocess.TimeoutExpired) as error:
         raise CalibrationError(f"engine command failed to finish: {error}") from error
     elapsed = time.perf_counter() - started
     if result.returncode != 0:
@@ -121,9 +132,8 @@ def time_command(command: Sequence[str], timeout: float) -> float:
     return elapsed
 
 
-def measure_command(template: str, clip: ClipInfo, model: Path, runs: int, timeout: float) -> dict[str, object]:
+def measure_command(command: Sequence[str], clip: ClipInfo, model: Path, runs: int, timeout: float) -> dict[str, object]:
     """Measure repeated engine runs and summarize speed using the median duration."""
-    command = parse_command(template)
     durations = []
     with tempfile.TemporaryDirectory(prefix="subs-calibration-") as directory:
         output = Path(directory) / "result.out"
@@ -158,6 +168,7 @@ def validate_speed(value: float, name: str) -> None:
 
 def real_result(args: argparse.Namespace) -> dict[str, object]:
     """Validate real inputs, run both commands, and return the measured record."""
+    validate_real_options(args)
     clip = read_clip(Path(args.clip), args.expected_seconds, args.duration_tolerance)
     file_model = require_existing(Path(args.file_model), "file model")
     live_model = require_existing(Path(args.live_model), "live model")
@@ -169,9 +180,11 @@ def measure_both(
     args: argparse.Namespace, clip: ClipInfo, file_model: Path, live_model: Path
 ) -> dict[str, object]:
     """Measure each command with the model assigned to that planner path."""
+    file_command = parse_command(args.file_command)
+    live_command = parse_command(args.live_command)
     return {
-        "file": measure_command(args.file_command, clip, file_model, args.runs, args.timeout),
-        "live": measure_command(args.live_command, clip, live_model, args.runs, args.timeout),
+        "file": measure_command(file_command, clip, file_model, args.runs, args.timeout),
+        "live": measure_command(live_command, clip, live_model, args.runs, args.timeout),
     }
 
 
@@ -245,8 +258,10 @@ def validate_real_options(args: argparse.Namespace) -> None:
     """Reject unsafe run limits before allocating temporary files or invoking a process."""
     if args.runs < 1 or args.runs > 10:
         raise CalibrationError("runs must be between 1 and 10")
+    if not all(math.isfinite(x) for x in (args.timeout, args.expected_seconds, args.duration_tolerance)):
+        raise CalibrationError("timing limits must be finite")
     if args.timeout <= 0 or args.expected_seconds <= 0 or args.duration_tolerance < 0:
-        raise CalibrationError("timeout, expected-seconds, and duration-tolerance must be positive")
+        raise CalibrationError("timeout and expected-seconds must be positive; duration-tolerance cannot be negative")
     for name in ("clip", "file_model", "live_model", "file_command", "live_command"):
         if getattr(args, name) is None:
             raise CalibrationError(f"real mode requires --{name.replace('_', '-')}")
@@ -268,19 +283,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         result = (
             simulation_result(args.file_speed_default, args.live_speed_moonshine)
             if args.mode == "simulate"
-            else real_mode(args)
+            else real_result(args)
         )
         write_result(result, args.output)
-    except CalibrationError as error:
+    except (CalibrationError, OSError) as error:
         print(f"calibration: error: {error}", file=sys.stderr)
         return 2
     return 0
-
-
-def real_mode(args: argparse.Namespace) -> dict[str, object]:
-    """Validate real-mode options before invoking the external engine commands."""
-    validate_real_options(args)
-    return real_result(args)
 
 
 if __name__ == "__main__":

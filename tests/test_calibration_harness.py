@@ -79,3 +79,45 @@ def test_real_mode_times_external_commands(tmp_path: Path) -> None:
     assert payload["measurements"]["live"]["speed_x"] > 0
     assert payload["acceptance_evidence"] is False
     assert payload["models"]["file"]["sha256"] != payload["models"]["live"]["sha256"]
+
+
+def test_invalid_live_template_prevents_file_execution(tmp_path: Path) -> None:
+    clip = tmp_path / "clip.wav"
+    write_clip(clip)
+    marker = tmp_path / "started"
+    command = shlex.join([sys.executable, "-c", "import pathlib,sys; pathlib.Path(sys.argv[1]).touch()", str(marker)])
+    result = run_cli(
+        "--mode", "real", "--clip", str(clip), "--file-model", str(clip), "--live-model", str(clip),
+        "--file-command", f"{command} {{clip}} {{model}}", "--live-command", "asr {clip}",
+    )
+    assert result.returncode == 2 and "{model}" in result.stderr
+    assert not marker.exists()
+
+
+def test_truncated_wav_is_rejected_before_launch(tmp_path: Path) -> None:
+    clip = tmp_path / "clip.wav"
+    write_clip(clip)
+    clip.write_bytes(clip.read_bytes()[:-2])
+    result = run_cli(
+        "--mode", "real", "--clip", str(clip), "--file-model", str(clip), "--live-model", str(clip),
+        "--file-command", "asr {clip} {model}", "--live-command", "asr {clip} {model}",
+    )
+    assert result.returncode == 2 and "truncated" in result.stderr
+    assert not result.stdout
+
+
+def test_real_mode_rejects_nonfinite_limits() -> None:
+    for flag in ("--timeout", "--expected-seconds", "--duration-tolerance"):
+        for value in ("nan", "inf"):
+            result = run_cli("--mode", "real", flag, value)
+            assert result.returncode == 2 and "finite" in result.stderr
+            assert not result.stdout
+
+
+def test_paths_with_placeholder_names_stay_literal() -> None:
+    from tools.calibration import run_calibration as harness
+
+    clip = Path("{model}") / "test clip.wav"
+    model = Path("{run}.bin")
+    command = harness.parse_command("asr {clip} {model} {run}")
+    assert harness.expand_command(command, clip, model, Path("out"), 2) == ["asr", str(clip), str(model), "2"]

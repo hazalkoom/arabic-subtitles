@@ -167,7 +167,7 @@ jobs:
           }
           & $probe
           if ($LASTEXITCODE -ne 2) { throw 'Expected usage exit code 2' }
-          exit 0
+          python tests/probe_calibration.py $probe
 
       - name: Stage the Windows library and rerun its ABI tests
         run: python tools/package_core.py windows-x64

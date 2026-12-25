@@ -36,7 +36,7 @@ gcovr -r . --filter 'src/core/' --exclude 'src/core/isa_detect.hpp' --xml covera
 bash tools/fuzz_smoke.sh 20
 ```
 
-Fuzzing also needs Clang with libFuzzer and sanitizer runtimes. See the [Windows instructions](../src/platform_win/README.md) for MSVC, then run `python tools/package_core.py windows-x64`. Each package command requires a native x64 host, a clean destination name under `dist/` and a filesystem supporting hard links. The staged shared library is tested with pytest before archiving. This does not exercise a separate native consumer of the header or establish runtime availability on a clean PC.
+Fuzzing also needs Clang with libFuzzer and sanitizer runtimes. See the [Windows instructions](../src/platform_win/README.md) for MSVC, then run `python tools/package_core.py windows-x64`. Each package command requires a native x64 host, a clean destination name under `dist/` and a filesystem supporting hard links. Before archiving, pytest loads the staged shared library. A [separate C++17 project](../tests/package/CMakeLists.txt) then builds with Ninja on Linux or Visual Studio 2022 x64 on Windows, using the staged header and library (including the Windows import library). CTest runs the client against the staged runtime and compares ABI versions. Failure stops packaging. This does not establish runtime availability on a clean PC.
 
 For nightly failures, inspect the failed matrix job and its seven-day log artifact. The [nightly workflow](../.github/workflows/nightly.yml) runs at 02:17 UTC or on demand: Clang 18 TSan, ASan/UBSan with 50 additional native repetitions stopping at first failure, and 600 seconds of fuzzing. It has no real-device speed or transcription quality job.
 

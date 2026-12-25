@@ -51,6 +51,7 @@ def test_archive_contains_verified_payload(package_tree, monkeypatch, target, bu
         checked.append(library)
 
     monkeypatch.setattr(core.subprocess, "run", run)
+    monkeypatch.setattr(core, "check_native", lambda target, root: None)
     archive = core.package(target, "v0.1.0")
     expected = {**NOTICES, destination: f"build/{build}/{binary}"}
     expected["licenses/nlohmann-json-LICENSE.MIT"] = f"build/{build}/_deps/json-src/LICENSE.MIT"
@@ -62,6 +63,22 @@ def test_archive_contains_verified_payload(package_tree, monkeypatch, target, bu
     assert files == {f"{prefix}/{name}": (root / source).read_bytes() for name, source in expected.items()}
     assert archive == root / "dist" / f"{prefix}.tar.gz"
     assert len(checked) == 1 and not checked[0].exists()
+
+
+@pytest.mark.parametrize("stage", ["configure", "build", "ctest"])
+def test_native_failure_prevents_archive(package_tree, monkeypatch, stage) -> None:
+    def run(command, **kwargs):
+        assert kwargs["check"] and kwargs["timeout"] > 0
+        step = "ctest" if command[0] == "ctest" else "build" if "--build" in command else "configure"
+        if step == stage:
+            raise subprocess.CalledProcessError(1, command)
+
+    monkeypatch.setattr(core, "check_abi", lambda path: None)
+    monkeypatch.setattr(core.subprocess, "run", run)
+    monkeypatch.setattr(core.shutil, "make_archive", lambda *args: pytest.fail("archive attempted"))
+    with pytest.raises(subprocess.CalledProcessError):
+        core.package("linux-x64", "v0.1.0")
+    assert list((package_tree / "dist").iterdir()) == []
 
 
 def test_abi_failure_prevents_archive(package_tree, monkeypatch) -> None:

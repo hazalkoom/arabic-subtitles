@@ -12,6 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ABI_TIMEOUT_SECONDS = 60
+NATIVE_TIMEOUT_SECONDS = 120  # Allow for Visual Studio compiler detection on a cold runner.
 TARGETS = {"linux-x64": "Linux", "windows-x64": "Windows"}
 
 
@@ -63,6 +64,18 @@ def check_abi(library: Path) -> None:
     subprocess.run(args, env=env, cwd=library.parent, timeout=ABI_TIMEOUT_SECONDS, check=True)
 
 
+def check_native(target: str, root: Path) -> None:
+    """Build and run an independent C++17 client using only staged SDK files."""
+    build = root.parent / "consumer-build"
+    generator = ["-G", "Visual Studio 17 2022", "-A", "x64"] if target == "windows-x64" else ["-G", "Ninja"]
+    configure = ["cmake", "-S", ROOT / "tests/package", "-B", build, *generator,
+                 "-DCMAKE_BUILD_TYPE=Release", f"-DPACKAGE_ROOT:PATH={root.as_posix()}"]
+    compile_client = ["cmake", "--build", build, "--config", "Release"]
+    run = ["ctest", "--test-dir", build, "-C", "Release", "--no-tests=error", "--output-on-failure"]
+    for command in (configure, compile_client, run):
+        subprocess.run(command, cwd=root.parent, check=True, timeout=NATIVE_TIMEOUT_SECONDS)
+
+
 def package(target: str, tag: str) -> Path:
     """Create a new archive in dist without replacing any previous result."""
     name = package_name(target, tag)
@@ -73,7 +86,9 @@ def package(target: str, tag: str) -> Path:
     if archive.exists():
         raise FileExistsError(archive)
     with tempfile.TemporaryDirectory(dir=dist) as temporary:
-        check_abi(stage(target, Path(temporary) / name))
+        root = Path(temporary) / name
+        check_abi(stage(target, root))
+        check_native(target, root)
         bundle = shutil.make_archive(str(Path(temporary) / name), "gztar", temporary, name)
         # A same-volume hard link publishes the complete file only if the name is still free.
         os.link(bundle, archive)

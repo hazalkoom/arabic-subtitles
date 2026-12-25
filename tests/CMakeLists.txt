@@ -7,6 +7,7 @@ FetchContent_MakeAvailable(googletest)
 
 add_executable(unit_tests
   unit/test_planner.cpp
+  unit/test_calibration_record.cpp
   unit/test_window_pack.cpp
   unit/test_isa.cpp
   unit/test_engine_iface.cpp

@@ -40,6 +40,7 @@ endfunction()
 # ---- core: pure C++17, no Qt, no Windows headers, no engine headers (checked by tools/check_layers.py) ----
 add_library(subs_core_objs OBJECT
   src/core/planner.cpp
+  src/core/calibration_record.cpp
   src/core/window_pack.cpp
   src/core/log.cpp
   src/core/core_c.cpp)

@@ -27,6 +27,8 @@ python -m pip install -r tools/requirements.txt
 bash tools/check.sh
 ```
 
+The optional development container uses Ubuntu 26.04 and Python 3.14. The image workflow runs the fast checks there. Python 3.12 remains the reference environment for the full checks and Windows.
+
 For a shorter development loop, use `bash tools/check.sh --fast`.
 See the [CI guide](docs/ci-cd.md) for coverage, fuzzing and package checks.
 For Windows, follow the [Visual Studio instructions](src/platform_win/README.md).

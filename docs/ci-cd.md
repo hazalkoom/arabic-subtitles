@@ -20,7 +20,7 @@ The [gate](../tools/ci_gate.py) rejects failed, missing, cancelled and unexpecte
 - **CodeQL:** manual C++ build on Linux for pull requests targeting main, pushes to main and weekly analysis.
 - **Dependency review:** checks dependency changes on PRs targeting main, with the failure threshold set to high.
 - **Documentation:** on relevant changes, checks Markdown and local links, builds the core reference and checks the HTML index. Doxygen warnings are advisory; generation cannot establish API documentation completeness.
-- **Development image:** on relevant changes, builds the Ubuntu image and exercises its tools and a small C++17 program as the development user with networking disabled during the smoke check.
+- **Development image:** on relevant changes, builds the Ubuntu image and exercises its tools and a small C++17 program as the development user with networking disabled during the smoke check. A separate container unpacks the checked-out revision and runs `bash tools/check.sh --fast`, including native and ABI tests. This step needs network access for CMake dependencies.
 
 ## Reproduce a failure
 

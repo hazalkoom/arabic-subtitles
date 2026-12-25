@@ -3,7 +3,7 @@ clang-format==23.1.5
 clang-tidy==23.1.8
 cmake==4.5.1
 gcovr==8.9
-lizard==1.26.1
+lizard==1.26.2
 ninja==1.13.2
 pytest==9.2.0
 shellcheck-py==0.11.0.1

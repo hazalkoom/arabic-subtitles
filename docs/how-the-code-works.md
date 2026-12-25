@@ -18,7 +18,7 @@ This page walks through the code that exists today, in the order data flows. Rea
 
 **Example.** A Celeron N4020 (SSE4.2, 2 cores, 3,800 MiB, no GPU): `has_avx2` is false, so `classify` returns T0. `plan_legacy` returns Moonshine as the default and Whisper small with **q4_0** as an overnight option. This is a recommendation, not measured throughput.
 
-**Calibration.** `apply_calibration` takes measured speeds and corrects the first guess. A measured default below 0.25× steps down one model unless it is already Lite. The heavier model becomes the overnight option. Measured live speed must reach 2×. Apply each measurement to a fresh plan; the [calibration harness](calibration.md) is separate from the [diagnostic](../src/platform_win/README.md).
+**Calibration.** `apply_calibration` takes measured speeds and corrects the first guess. A measured default below 0.25× steps down one model unless it is already Lite. The heavier model becomes the overnight option. Measured live speed must reach 2×. Apply each measurement to a fresh plan; the [diagnostic](../src/platform_win/README.md) can read a [calibration record](calibration.md) with `--calibration`. The pure `parse_calibration_record` extracts planner speeds without executing command metadata.
 
 ## 2. `window_pack.cpp`: fewer, fuller calls
 

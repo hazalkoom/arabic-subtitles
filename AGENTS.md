@@ -5,7 +5,7 @@ Read this before changing anything. Every rule marked **[enforced]** is checked 
 ## Start here
 
 - Read [the roadmap](docs/index.md), [architecture](docs/architecture.md), relevant [decisions](docs/adr/README.md) and [contributing guide](docs/contributing.md). Check the current source before relying on a plan.
-- M0 delivers a C++ library, a Windows device diagnostic and a calibration harness. Audio decoding, speech engines, subtitle files, UI and installer are future work. The table below includes planned directories.
+- M0 delivers a C++ library, a Windows device diagnostic and a calibration harness. D1 delivers a Fedora desktop file-to-SRT path; follow [its acceptance criteria](docs/desktop.md). The table below includes planned directories.
 - Confirm the checkout, branch and diff first. Preserve others' changes. Assign one writer per path and agree on shared contracts before splitting work. The integrator reviews the final diff and reruns relevant checks.
 - Work from a failing example. Use synthetic fixtures. Distinguish a portable test, cross-compilation, hosted Windows execution, simulation and physical hardware evidence. Never report a simulation as a device measurement.
 
@@ -19,11 +19,13 @@ An offline Arabic subtitle maker (file to SRT, live captions) built as a pure C+
 | `src/worker/` | `asr_worker.exe`: the only code that links ggml or Moonshine | `core`, engine libraries |
 | `src/platform_win/` | Windows APIs (probe, audio capture, power) | `core`, Windows headers |
 | `src/ui/` | Qt widgets | `core`, Qt |
-| `src/app/` | Composition root: wires everything together | `core`, `ui`, `platform_win` |
+| `src/app/` | Composition root: wires everything together | `core`, `ui`, Qt, platform adapters |
 | `tools/` | Python and shell tooling, never shipped | anything |
 | `tests/`, `fuzz/` | Tests and fuzz targets | the code they test |
 
 ## 2. The working loop
+
+For each delivery name a user action and observable outcome. Infrastructure work must unblock an identified need. Keep experimental and certified capabilities separate. Demonstrate the full journey before marking a feature complete. Record unavailable hardware against the specific claim it prevents. Prefer existing abstractions until a second use justifies another.
 
 1. Read the issue and the code around it. If anything is unclear, ask (section 11) instead of guessing.
 2. Write or update the **test first**. A bug fix starts with a test that fails.

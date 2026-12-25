@@ -12,3 +12,4 @@ One page per significant decision: context, decision, consequences. Add a new nu
 - [0008: Size and complexity limits are enforced by tools](0008-enforced-size-limits.md) (accepted)
 - [0009: Android uses a Kotlin shell over the shared core](0009-android-kotlin-shell.md) (proposed)
 - [0010: Retain logical commits with rebase merges](0010-trunk-based-rebase.md) (accepted)
+- [0011: Deliver a Fedora desktop demo before hardware certification](0011-product-first.md) (accepted)

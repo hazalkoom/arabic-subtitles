@@ -8,10 +8,16 @@ Offline Arabic speech-to-subtitles for weak and old devices. This page is the ma
 | --- | --- | --- |
 | M0 | Device probe, planner, test rig | [Not accepted](m0-acceptance.md): hosted MSVC and Linux tests have run; physical checks, real inference and startup integration remain open |
 | M1 | Engine bake-off on real clips and real devices | Blocked on M0 |
-| M2 to M4 | Line builder, worker process, Arabic text rules | Planned |
-| M5 to M6 | Windows app and installer, first public release | Planned |
-| M10 to M12 | Live captions | Planned |
-| Android | Gated track | Planned |
+| D1 | Fedora desktop: Standard Arabic video to timed SRT, including recovery | In development, see [acceptance](desktop.md) |
+| D2 | Subtitle readability, timing and measured quality | Planned |
+| D3 | Windows desktop on the shared pipeline | Planned |
+| D4 | Hardware optimization and M0/M1 evidence | Planned |
+| D5 | Installation and first public app release | Planned |
+| D6 | Batches, dialects and more formats | Planned |
+| D7 | Live captions | Planned |
+| D8 | Android | Planned |
+
+[ADR 0011](adr/0011-product-first.md) changes delivery order. Historical M2–M4 components feed D1–D2, M5–M6 map to D3–D5, and M10–M12 to D7. Their old numbers remain in historical records.
 
 ## Reading order for a new contributor
 

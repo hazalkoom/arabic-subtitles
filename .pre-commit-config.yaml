@@ -23,7 +23,7 @@ repos:
         name: function size and complexity (src)
         entry: lizard src -L 20 -C 8 -a 4 -w
         language: python
-        additional_dependencies: ["lizard==1.26.1"]
+        additional_dependencies: ["lizard==1.26.2"]
         pass_filenames: false
         types_or: [c++, c]
       - id: module-boundaries

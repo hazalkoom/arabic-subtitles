@@ -17,7 +17,7 @@ repos:
         name: clang-format
         entry: clang-format -i
         language: python
-        additional_dependencies: ["clang-format==23.1.5"]
+        additional_dependencies: ["clang-format==23.1.8"]
         types_or: [c++, c]
       - id: lizard
         name: function size and complexity (src)

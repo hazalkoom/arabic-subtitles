@@ -54,6 +54,14 @@ jobs:
             c++ -std=c++17 -Wall -Wextra -Werror -x c++ -o smoke -
           ./smoke
           SH
+      - name: Build and test the project with the image toolchain
+        run: |
+          set -euo pipefail
+          git archive HEAD | docker run --rm -i arabic-subtitles-ci:smoke bash -euo pipefail -c '
+            tar -xf -
+            python -c "import sys; print(sys.version); assert sys.version_info[:2] == (3, 14)"
+            bash tools/check.sh --fast
+          '
       - name: Save the tested image
         if: >-
           github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&

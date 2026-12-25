@@ -71,10 +71,6 @@ repository.
 
 ## Planner hand-off
 
-Copy only the two values under `calibration` into the existing C++ `subs::Calibration`
-structure. Use the same device, default file engine and settings you timed. Apply the record
-once to a fresh plan: `apply_calibration(choose_plan(device), device, calibration)`. Reusing the
-same slow result on an already adjusted plan could downgrade it again. See the
-[acceptance checks](m0-acceptance.md) for thresholds and remeasurement. The diagnostic does not
-consume the record automatically. This harness does not change the C interface, worker protocol, planner thresholds,
-or engine implementations.
+On Windows, use `subs_probe.exe . --calibration calibration-real.json` on the same device and volume used for timing. The [diagnostic](../src/platform_win/README.md) labels the mode and prints the initial and adjusted plans. It applies both speeds once to a fresh plan. For example, with simulated file and live speeds of 0.24× and 1.99×, a medium default steps down to small and live captions are disabled. See the [acceptance checks](m0-acceptance.md) for remeasurement.
+
+Use a regular UTF-8 JSON file of at most 64 KiB, with unique keys and at most eight nested containers. The reader requires integer schema version 1, matching mode and measurement status, both evidence and identity flags set to false and two finite nonnegative speeds under `calibration`. It ignores other metadata and never runs commands from the record. It cannot verify the device, models or inference. Keep the original record private.

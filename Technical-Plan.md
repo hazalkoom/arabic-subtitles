@@ -1,6 +1,6 @@
 # Technical plan: Arabic Subtitles
 
-Design dated December 14, 2026. Status reviewed December 23, 2026. Use the [roadmap](docs/index.md) for milestone order and the [M0 acceptance record](docs/m0-acceptance.md) for dated test results. **M0 is not accepted.** No desktop application is available yet.
+Design dated December 14, 2026. Status reviewed December 25, 2026. Use the [roadmap](docs/index.md) for milestone order and the [M0 acceptance record](docs/m0-acceptance.md) for dated test results. **M0 is not accepted.** No desktop application is available yet.
 
 **[built]** means the implementation exists, **[designed]** means future work, and **[unverified]** means the stated environment or result still needs evidence. Technologies named for future components are design choices or candidates, not installed dependencies.
 
@@ -33,7 +33,7 @@ Design dated December 14, 2026. Status reviewed December 23, 2026. Use the [road
 
 **Order.** M0 device rig and planner, M1 engine comparison on real clips and devices, then line builder, worker, Arabic text rules, Windows app, first release, live captions and a gated Android track.
 
-**Current milestone.** The planner, packer, logging, C binding, Windows diagnostic and standalone calibration harness exist. Hosted MSVC execution is recorded. Physical device comparisons, verified inference and automatic first-run calibration are outstanding. Real Vulkan acceleration is disabled.
+**Current milestone.** The planner, packer, logging, C binding, Windows diagnostic and calibration harness exist. The diagnostic can apply a supplied harness record. Hosted MSVC execution is recorded. Physical device comparisons, verified inference and automatic first-run calibration are outstanding. Real Vulkan acceleration is disabled.
 
 **Non-goals for now.** Cloud processing, accounts, telemetry, iOS, macOS, Linux desktop, a custom updater, an editor for subtitles.
 
@@ -153,7 +153,7 @@ The feature table describes the work and its proposed proof. Entries are planned
 | F6 | SRT, VTT, TXT writers | core `writers` | Pure formatting functions; a parser in the tests round-trips them | Round-trip tests |
 | F7 | Engine adapters | worker | Implement `IAsrEngine` for whisper.cpp and Moonshine; set `EngineCaps` honestly | Golden test per adapter: 3 clips, WER ceiling |
 | F8 | Worker protocol | worker and platform | JSON lines, heartbeat, defined exit codes; schema in the docs | Protocol fuzz; kill-and-recover e2e |
-| F9 | Device probe, planner, calibration | platform_win, core and tools | Probe Windows build, instruction support, cores, RAM, available disk, graphics and power. Select a plan. Time separate external commands on a supplied 20-second clip. | [Built subset](docs/m0-acceptance.md): 11 simulated profiles, hosted MSVC, diagnostic, harness. Physical verification, actual inference and automatic hand-off pending. |
+| F9 | Device probe, planner, calibration | platform_win, core and tools | Probe Windows build, instruction support, cores, RAM, available disk, graphics and power. Select a plan. Time separate external commands on a supplied 20-second clip. | [Built subset](docs/m0-acceptance.md): 11 simulated profiles, hosted MSVC, diagnostic, explicit calibration record import. Physical verification, actual inference and automatic hand-off pending. |
 | F10 | Model manager | core logic, platform HTTP | Range-planned downloads, resume, sha256 against a pinned manifest, "import model file" for offline packs; HTTP through WinHTTP, hash through an interface | Fake transport tests: interrupt at 60%, corrupt file |
 | F11 | Draft then polish | core `risk_score` | Score cues from cheap signals (loop guard, characters per second outliers, very short windows, Latin or digits); re-run the riskiest 30% with the big model within a time budget | Measured correlation against human references; drop the feature if weak |
 | F12 | Overnight and eco mode | platform_win `power` | Below-normal priority, EcoQoS, keep-awake while running, resume from the journal | Manual test on the Celeron |

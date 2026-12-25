@@ -6,6 +6,7 @@ All notable changes are listed here, newest first. The draft release workflow al
 
 ### Added
 
+- Windows `subs_probe` accepts `--calibration record.json` to compare initial and adjusted plans without disclosing command metadata.
 - Linux and Windows packaging builds and runs a C++17 client against the staged header and shared library before creating an archive.
 - Core library: device planner with tier rules and calibration step-down, window packer, structured JSON logging, engine interface, C interface for other languages.
 - Windows M0 device probe and subs_probe diagnostic CLI: OS, native x64 status, CPU, physical cores, RAM, caller-available disk space, DXGI adapters and power status. Reports the initial file engine and GPU decision. Validates paths, preserves output on failure and contains exceptions and logging failures. Portable tests pass on Linux including ASan/UBSan; the final Windows code and tests cross-compile with MinGW. Hosted MSVC tests and a diagnostic smoke check passed (see [dated evidence](docs/m0-acceptance.md)); physical target PCs remain unverified; GPU classification is a heuristic and Vulkan stays disabled until a smoke test exists.

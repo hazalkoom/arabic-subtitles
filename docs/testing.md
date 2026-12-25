@@ -1,6 +1,6 @@
 # Testing strategy
 
-Use the [CI guide](ci-cd.md) for commands and [M0 acceptance](m0-acceptance.md) for results by revision and platform. Each CTest ABI entry wraps a separate pytest suite. Release builds also reload the staged library before creating an archive. These checks do not exercise a native SDK consumer or transcribe speech.
+Use the [CI guide](ci-cd.md) for commands and [M0 acceptance](m0-acceptance.md) for results by revision and platform. Each CTest ABI entry wraps a separate pytest suite. Release builds also reload the staged library before creating an archive. Staged native clients also exercise the SDK. These library checks do not transcribe speech. See [D1](desktop.md) for the separate real-video demonstration.
 
 | Layer | Protects against | Tool | Runs |
 | --- | --- | --- | --- |

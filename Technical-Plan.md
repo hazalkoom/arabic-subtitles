@@ -31,11 +31,11 @@ Design dated December 14, 2026. Status reviewed December 25, 2026. Use the [road
 
 **Goal.** Generate SRT and VTT files from Arabic speech offline, followed by live captions. Target older Windows x64 machines (Windows 10 build 17763 and 4 GB class RAM). Android 9 with 3 GB is a later design target. These are not measured compatibility claims.
 
-**Order.** M0 device rig and planner, M1 engine comparison on real clips and devices, then line builder, worker, Arabic text rules, Windows app, first release, live captions and a gated Android track.
+**Order.** [D1](docs/desktop.md) brings the first complete Fedora file-to-SRT path forward. M0 evidence stays open; M1 comparison remains blocked. See [ADR 0011](docs/adr/0011-product-first.md).
 
 **Current milestone.** The planner, packer, logging, C binding, Windows diagnostic and calibration harness exist. The diagnostic can apply a supplied harness record. Hosted MSVC execution is recorded. Physical device comparisons, verified inference and automatic first-run calibration are outstanding. Real Vulkan acceleration is disabled.
 
-**Non-goals for now.** Cloud processing, accounts, telemetry, iOS, macOS, Linux desktop, a custom updater, an editor for subtitles.
+**Non-goals for now.** Cloud processing, accounts, telemetry, iOS, macOS, a custom updater, an editor for subtitles.
 
 ---
 
@@ -243,7 +243,7 @@ See [testing](docs/testing.md) for the matrix and [recorded results](docs/m0-acc
 | Check | Scope and timing |
 | --- | --- |
 | Native tests | Linux dev, release, coverage and ASan/UBSan; Windows x64 Release. Includes seeded packing properties and deterministic JSON mutation. |
-| C interface | pytest on non-sanitized builds and staged release libraries. Separate native SDK consumption remains unverified. |
+| C interface | pytest on non-sanitized builds and staged release libraries. Staged native clients exercise the SDK on Linux and Windows. |
 | Tool tests | Calibration, validation, packaging, delivery and merge decisions. Synthetic timings do not demonstrate speech inference. |
 | Static checks | clang-tidy on core sources in CI and separate Linux C++ CodeQL analysis. |
 | Coverage | gcovr, 80% core line floor excluding `isa_detect.hpp`. |
@@ -356,9 +356,8 @@ Agents follow [AGENTS.md](AGENTS.md). Give each writer a bounded task and distin
 
 1. **M0:** integrate the core, Windows diagnostic, test rig and repository checks. Verify automatic calibration hand-off, observed device facts and timing on target machines. Document any approved hardware deferrals. Do not infer acceptance from hosted builds.
 2. **M1, blocked:** compare candidate engines on reviewed clips and both device classes. Record word error rate, loops, speed, memory, startup and CPU compatibility. Choose defaults from measured results.
-3. **M2–M4:** build the line builder, writers, restartable worker and Arabic text rules. Verify golden outputs, protocol handling and recovery.
-4. **M5–M6:** integrate the Windows UI, end-to-end file pipeline, installer and first application release.
-5. **Later:** live capture and overlay (M10–M12), then a separately gated Android track. See the [roadmap](docs/index.md).
+3. **D1 in parallel with M0:** integrate Qt, media, one provisional CPU worker, Arabic layout, export and recovery. Demonstrate the offline journey on Fedora.
+4. **D2–D5:** improve quality, bring up Windows, measure hardware and prepare installation. See the [roadmap](docs/index.md) for historical mappings and later deliveries.
 
 ## 18. Verification record
 

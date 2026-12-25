@@ -4,7 +4,7 @@
 
 The goal is to turn Arabic speech into editable subtitles offline, including on older PCs.
 
-**Current stage — M0, device selection and verification.** You can build the C++ library, run its tests,
+**Current focus — [D1, the Fedora desktop demo](docs/desktop.md).** You can build the C++ library, run its tests,
 and use the Windows diagnostic tool to inspect device details, the initial tier and file engine.
 The [calibration harness](docs/calibration.md) times separate file and live commands when you supply the engines, models and audio.
 Speech recognition, SRT/VTT export, live captions and the desktop installer are still planned.

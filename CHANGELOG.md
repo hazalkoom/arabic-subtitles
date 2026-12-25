@@ -6,6 +6,7 @@ All notable changes are listed here, newest first. The draft release workflow al
 
 ### Added
 
+- The Fedora desktop demo now has a separate acceptance track from hardware certification.
 - Windows `subs_probe` accepts `--calibration record.json` to compare initial and adjusted plans without disclosing command metadata.
 - Linux and Windows packaging builds and runs a C++17 client against the staged header and shared library before creating an archive.
 - Core library: device planner with tier rules and calibration step-down, window packer, structured JSON logging, engine interface, C interface for other languages.

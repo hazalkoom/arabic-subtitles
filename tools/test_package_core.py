@@ -70,6 +70,8 @@ def test_native_failure_prevents_archive(package_tree, monkeypatch, stage) -> No
     def run(command, **kwargs):
         assert kwargs["check"] and kwargs["timeout"] > 0
         step = "ctest" if command[0] == "ctest" else "build" if "--build" in command else "configure"
+        if step == "ctest":
+            assert 0 < int(command[command.index("--timeout") + 1]) < kwargs["timeout"]
         if step == stage:
             raise subprocess.CalledProcessError(1, command)
 

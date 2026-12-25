@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ABI_TIMEOUT_SECONDS = 60
 NATIVE_TIMEOUT_SECONDS = 120  # Allow for Visual Studio compiler detection on a cold runner.
+CLIENT_TIMEOUT_SECONDS = 30  # Let CTest stop a stalled client before the outer runner timeout.
 TARGETS = {"linux-x64": "Linux", "windows-x64": "Windows"}
 
 
@@ -71,7 +72,8 @@ def check_native(target: str, root: Path) -> None:
     configure = ["cmake", "-S", ROOT / "tests/package", "-B", build, *generator,
                  "-DCMAKE_BUILD_TYPE=Release", f"-DPACKAGE_ROOT:PATH={root.as_posix()}"]
     compile_client = ["cmake", "--build", build, "--config", "Release"]
-    run = ["ctest", "--test-dir", build, "-C", "Release", "--no-tests=error", "--output-on-failure"]
+    run = ["ctest", "--test-dir", build, "-C", "Release", "--no-tests=error", "--output-on-failure",
+           "--timeout", str(CLIENT_TIMEOUT_SECONDS)]
     for command in (configure, compile_client, run):
         subprocess.run(command, cwd=root.parent, check=True, timeout=NATIVE_TIMEOUT_SECONDS)
 

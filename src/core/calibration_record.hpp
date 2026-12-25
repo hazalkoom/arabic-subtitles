@@ -8,7 +8,7 @@
 namespace subs {
 
 // Bound both reads and parsing while leaving room for the harness's per-run metadata.
-inline constexpr std::size_t kMaxCalibrationBytes = 64 * 1024;
+inline constexpr std::size_t kMaxCalibrationBytes = std::size_t{64} * 1024;
 
 struct CalibrationRecord {
     Calibration speeds;

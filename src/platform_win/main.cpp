@@ -30,8 +30,8 @@ void print_plan(const subs::DeviceInfo& device, const subs::Plan& plan) {
               << " cores=" << device.physical_cores << " ram_mb=" << device.ram_mb
               << " disk_free_mb=" << device.disk_free_mb << " gpu=" << static_cast<int>(device.gpu)
               << " vram_mb=" << device.vram_mb << " vulkan_ok=" << (device.vulkan_ok ? "true" : "false")
-              << " on_battery=" << (device.on_battery ? "true" : "false")
-              << " x64=" << (device.x64 ? "true" : "false") << '\n';
+              << " on_battery=" << (device.on_battery ? "true" : "false") << " x64=" << (device.x64 ? "true" : "false")
+              << '\n';
     std::cout << "file: engine=" << subs::to_string(plan.file.engine)
               << " use_gpu=" << (plan.file.use_gpu ? "true" : "false") << '\n';
 }

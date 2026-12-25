@@ -10,11 +10,9 @@ if(WIN32)
   set(runtime_dir "${PACKAGE_ROOT}/bin")
   set_target_properties(staged_core PROPERTIES IMPORTED_IMPLIB "${PACKAGE_ROOT}/lib/subscore.lib")
   set(runtime "${runtime_dir}/subscore.dll")
-  set(loader PATH)
 else()
   set(runtime_dir "${PACKAGE_ROOT}/lib")
   set(runtime "${runtime_dir}/libsubscore.so")
-  set(loader LD_LIBRARY_PATH)
 endif()
 
 set_target_properties(staged_core PROPERTIES IMPORTED_LOCATION "${runtime}")
@@ -23,8 +21,18 @@ set_target_properties(native_consumer PROPERTIES CXX_STANDARD 17 CXX_STANDARD_RE
 target_include_directories(native_consumer PRIVATE "${PACKAGE_ROOT}/include")
 target_link_libraries(native_consumer PRIVATE staged_core)
 
+# Keep the Windows runtime beside the test executable so an earlier search
+# directory cannot shadow it. Only the original payload goes into the archive.
+if(WIN32)
+  add_custom_command(TARGET native_consumer POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${runtime}" "$<TARGET_FILE_DIR:native_consumer>"
+    VERBATIM)
+endif()
+
 enable_testing()
 add_test(NAME staged_abi_version COMMAND native_consumer)
-set_tests_properties(staged_abi_version PROPERTIES
-  REQUIRED_FILES "${runtime}"
-  ENVIRONMENT_MODIFICATION "${loader}=path_list_prepend:${runtime_dir}")
+set_tests_properties(staged_abi_version PROPERTIES REQUIRED_FILES "${runtime}")
+if(NOT WIN32)
+  set_tests_properties(staged_abi_version PROPERTIES
+    ENVIRONMENT_MODIFICATION "LD_LIBRARY_PATH=path_list_prepend:${runtime_dir}")
+endif()
